@@ -101,8 +101,17 @@ export default async function AddItemPage(props: PageProps<"/admin/inventory/new
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Product photos"><input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple className="text-sm" /></Field>
                 <Field label={category === "ACCESSORY" ? "Relevant information" : "Description"}><textarea name="description" rows={2} className="field" /></Field>
+                <Field label="Specifications (optional)" hint="One per line — Label: value. Shown on the website." className="sm:col-span-2">
+                  <textarea name="specs" rows={3} placeholder={"Length: 1 m\nOutput: 240W PD"} className="field font-mono text-sm" />
+                </Field>
               </div>
             </Panel>
+          )}
+          {category !== "PART" && (
+            <label className="flex items-start gap-3 rounded-xl bg-white/5 p-4 text-sm">
+              <input type="checkbox" name="posOnly" className="mt-0.5 h-5 w-5" />
+              <span><b>POS only — hide from website</b><span className="block text-xs text-muted">Sold in the shop through the POS; never shown on the website.</span></span>
+            </label>
           )}
           <Submit variant="gold" className="w-full !py-4 !text-base sm:w-auto">Save</Submit>
         </ActionForm>

@@ -54,7 +54,7 @@ async function answer(raw: string): Promise<Reply> {
   // Pick the phone whose name matches the most words — model numbers ("13", "s23") count double.
   const words = m.replace(/[^\w\s+]/g, " ").split(/\s+/).filter((w) => w.length > 2 || /\d/.test(w)).slice(0, 8);
   const candidates = words.length
-    ? await db.product.findMany({ where: { active: true, type: { in: ["PHONE", "TABLET"] }, OR: words.map((w) => ({ name: like(w) })) }, include: { variants: true }, take: 30 })
+    ? await db.product.findMany({ where: { active: true, posOnly: false, type: { in: ["PHONE", "TABLET"] }, OR: words.map((w) => ({ name: like(w) })) }, include: { variants: true }, take: 30 })
     : [];
   const score = (name: string) => {
     const tokens = name.toLowerCase().split(/[^a-z0-9+]+/);

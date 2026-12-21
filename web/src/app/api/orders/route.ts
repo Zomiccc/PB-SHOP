@@ -58,7 +58,7 @@ export async function POST(req: Request) {
   const productItems = d.items.filter((i): i is { variantId: string; qty: number } => "variantId" in i);
   const skinItems = d.items.filter((i) => "skin" in i);
   const variants = await db.variant.findMany({
-    where: { id: { in: productItems.map((i) => i.variantId) }, active: true, product: { active: true, type: { notIn: ["PART", "SKIN"] } } },
+    where: { id: { in: productItems.map((i) => i.variantId) }, active: true, product: { active: true, posOnly: false, type: { notIn: ["PART", "SKIN"] } } },
     include: { product: true },
   });
 

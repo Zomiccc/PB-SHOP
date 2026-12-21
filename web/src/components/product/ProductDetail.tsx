@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { phoneTierPoints, spendPoints, type PointsRules } from "@/lib/points-rules";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { isDevice, type ProductDTO } from "@/lib/catalog";
 import { BRAND, USED_GRADES, accessoryLabel } from "@/lib/constants";
@@ -20,7 +20,7 @@ const ProductViewer = dynamic(() => import("../three/ProductViewer"), {
   loading: () => <div className="aspect-square animate-pulse rounded-[var(--radius-card)] bg-navy-900" />,
 });
 
-export function ProductDetail({ product, pointsRules, financing, initialVariantId }: { product: ProductDTO; pointsRules: PointsRules; financing: FinancingConfig; initialVariantId?: string }) {
+export function ProductDetail({ product, pointsRules, financing, installment, initialVariantId }: { product: ProductDTO; pointsRules: PointsRules; financing: FinancingConfig; /** The phone's own hand-typed plans, when listed in Admin → Installments. */ installment?: { id: string; monthly: number } | null; initialVariantId?: string }) {
   const router = useRouter();
   const add = useCart((s) => s.add);
   // Phones and tablets share device features (3D viewer, installments, grades).
@@ -51,10 +51,32 @@ export function ProductDetail({ product, pointsRules, financing, initialVariantI
     }
   };
 
-  // Used phones show their own six-side photos (Nov 2026); new phones the picked colour's photo.
-  const gallery = used && variant.photos.length ? variant.photos : null;
+  // Used phones show their own six-side photos (Nov 2026); everything else the picked colour's photo, then every product
+  // photo. All of them can be clicked, swiped or stepped through with the arrows (Dec 2026).
+  const slides = useMemo(() => {
+    if (used && variant.photos.length) return variant.photos.map((g) => ({ url: g.url, label: g.label }));
+    const urls = [...new Set([variant.imageUrl, ...product.images].filter((u): u is string => !!u))];
+    return urls.map((url, i) => ({ url, label: `Photo ${i + 1}` }));
+  }, [used, variant.photos, variant.imageUrl, product.images]);
   const [pickedPhoto, setPickedPhoto] = useState<string | null>(null);
-  const photo = (gallery && (gallery.find((g) => g.url === pickedPhoto)?.url ?? gallery[0].url)) || variant.imageUrl || product.images[0];
+  const current = Math.max(0, slides.findIndex((s) => s.url === pickedPhoto));
+  const photo = slides[current]?.url ?? null;
+  const step = (d: number) => slides.length > 1 && setPickedPhoto(slides[(current + d + slides.length) % slides.length].url);
+  const touchX = useRef<number | null>(null);
+  // Specifications: what's on the spec sheet, plus the basics we always know.
+  const specRows = useMemo(() => {
+    const rows: [string, string][] = Object.entries(product.specs);
+    const has = (k: string) => rows.some(([x]) => x.toLowerCase() === k.toLowerCase() || (k === "Colour" && x.toLowerCase() === "color"));
+    const add = (k: string, v: string | null | undefined) => v && !has(k) && rows.push([k, v]);
+    add("Brand", product.brand);
+    add("Category", isPhone ? (used ? "Used phone" : "New phone") : product.type === "TABLET" ? "Tablet" : accessoryLabel(product.accessoryType));
+    add("Storage", variant.storage);
+    add("RAM", variant.ram);
+    add("Colour", variant.color);
+    if (used) add("Battery health", variant.batteryHealth != null ? `${variant.batteryHealth}%` : null);
+    add("Warranty", variant.warrantyInfo);
+    return rows;
+  }, [product, variant, isPhone, used]);
   // This colour has no photo of its own while others do: say so rather than pass another colour off as it.
   const otherColourShown = Boolean(variant.color && !variant.imageUrl && photo && product.variants.some((v) => v.imageUrl));
   const price = variant.salePrice ?? variant.price;
@@ -120,7 +142,22 @@ export function ProductDetail({ product, pointsRules, financing, initialVariantI
             <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] bg-gradient-to-b from-card to-cream-200">
               {photo ? (
                 // The picked colour's own photo when there is one (client request); otherwise the main photo.
-                <motion.img key={photo} src={photo} alt={[product.name, variant.color].filter(Boolean).join(" — ")} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.25 }} className="h-full w-full object-contain p-8" />
+                <motion.img
+                  key={photo}
+                  src={photo}
+                  alt={[product.name, variant.color, slides.length > 1 ? `photo ${current + 1} of ${slides.length}` : null].filter(Boolean).join(" — ")}
+                  initial={{ opacity: 0, scale: 0.97 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.25 }}
+                  onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
+                  onTouchEnd={(e) => {
+                    const dx = e.changedTouches[0].clientX - (touchX.current ?? e.changedTouches[0].clientX);
+                    if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+                    touchX.current = null;
+                  }}
+                  className="h-full w-full touch-pan-y select-none object-contain p-8"
+                  draggable={false}
+                />
               ) : (
                 <motion.div key={variant.id} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-10">
                   <ProductArt kind={product.type} accessoryType={product.accessoryType} colorHex={variant.colorHex ?? product.finishHex} brand={product.brand} name={product.name} />
@@ -128,25 +165,26 @@ export function ProductDetail({ product, pointsRules, financing, initialVariantI
               )}
             </div>
             {otherColourShown && <p className="-mt-1 text-center text-xs text-muted">Photo shows another colour — {variant.color} looks different.</p>}
-            {gallery && (
-              <div className="grid grid-cols-6 gap-2">
-                {gallery.map((g) => (
-                  <button key={g.side} type="button" onClick={() => setPickedPhoto(g.url)} aria-label={`${g.label} photo`} aria-pressed={photo === g.url} className={cn("overflow-hidden rounded-xl bg-card p-1 ring-1 transition", photo === g.url ? "ring-2 ring-gold" : "ring-ink/10 hover:ring-ink/30")}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={g.url} alt="" className="aspect-square w-full object-contain" />
-                    <span className="block truncate text-[0.6rem] text-muted">{g.label}</span>
-                  </button>
-                ))}
+            {slides.length > 1 && (
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => step(-1)} aria-label="Previous photo" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-card ring-1 ring-ink/10 hover:ring-gold/60">
+                  <Icon name="arrow-right" className="h-4 w-4 rotate-180" />
+                </button>
+                <div className="flex flex-1 snap-x gap-2 overflow-x-auto pb-1">
+                  {slides.map((g, i) => (
+                    <button key={g.url} type="button" onClick={() => setPickedPhoto(g.url)} aria-label={g.label} aria-pressed={i === current} className={cn("w-16 shrink-0 snap-start overflow-hidden rounded-xl bg-card p-1 ring-1 transition sm:w-20", i === current ? "ring-2 ring-gold" : "ring-ink/10 hover:ring-ink/30")}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={g.url} alt="" className="aspect-square w-full object-contain" />
+                      {used && <span className="block truncate text-[0.6rem] text-muted">{g.label}</span>}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => step(1)} aria-label="Next photo" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-card ring-1 ring-ink/10 hover:ring-gold/60">
+                  <Icon name="arrow-right" className="h-4 w-4" />
+                </button>
               </div>
             )}
-            {!gallery && product.images.length > 1 && (
-              <div className="grid grid-cols-4 gap-3">
-                {product.images.slice(1, 5).map((src) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={src} src={src} alt="" className="aspect-square rounded-xl bg-card object-contain p-2" />
-                ))}
-              </div>
-            )}
+            {slides.length > 1 && <p className="-mt-1 text-center text-xs text-muted">Photo {current + 1} of {slides.length} — swipe or tap to see every angle</p>}
           </div>
         )}
       </div>
@@ -167,6 +205,19 @@ export function ProductDetail({ product, pointsRules, financing, initialVariantI
           </span>
         </div>
         <p className="mt-5 text-lg text-muted">{product.description}</p>
+        {specRows.length > 0 && (
+          <div className="mt-6">
+            <h2 className="font-mono text-xs uppercase tracking-[0.18em] text-muted">Specifications</h2>
+            <dl className="mt-2 divide-y divide-ink/10 overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-card)]">
+              {specRows.map(([k, v]) => (
+                <div key={k} className="grid grid-cols-[120px_1fr] gap-4 px-4 py-2.5 text-sm">
+                  <dt className="text-muted">{k}</dt>
+                  <dd className="font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
 
         <div className="mt-6 flex items-end gap-3">
           <p className="display text-4xl text-ink">{pkr(price)}</p>
@@ -333,11 +384,11 @@ export function ProductDetail({ product, pointsRules, financing, initialVariantI
 
         {/* Used phones are not sold on installments (Nov 2026). */}
         {isPhone && !used && (() => {
-          const low = lowestInstallment(price, configFor(financing, brandSlugFor(product.brand, product.name)));
-          if (!low) return null;
+          const low = installment ? { perInstallment: installment.monthly } : lowestInstallment(price, configFor(financing, brandSlugFor(product.brand, product.name)));
+          if (!low || !financing.enabled) return null;
           return (
             <Link
-              href={`/installments?price=${price}&name=${encodeURIComponent(`${product.name}${variant.storage ? ` ${variant.storage}` : ""}`)}#any-price`}
+              href={installment ? `/installments?plan=${installment.id}#calculator` : `/installments?price=${price}&name=${encodeURIComponent(`${product.name}${variant.storage ? ` ${variant.storage}` : ""}`)}#any-price`}
               className="group mt-6 flex items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-gold/25 transition hover:ring-gold/60"
             >
               <span>
@@ -355,19 +406,6 @@ export function ProductDetail({ product, pointsRules, financing, initialVariantI
           <li className="flex gap-3"><Icon name="truck" className="h-5 w-5 shrink-0 text-gold" /> Home delivery or collect in store.</li>
         </ul>
 
-        {Object.keys(product.specs).length > 0 && (
-          <div className="mt-10">
-            <h2 className="display text-2xl">Specifications</h2>
-            <dl className="mt-4 divide-y divide-ink/10 overflow-hidden rounded-2xl bg-card shadow-[var(--shadow-card)]">
-              {Object.entries(product.specs).map(([k, v]) => (
-                <div key={k} className="grid grid-cols-[140px_1fr] gap-4 px-5 py-3.5 text-sm">
-                  <dt className="text-muted">{k}</dt>
-                  <dd className="font-medium">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
       </div>
     </div>
   );

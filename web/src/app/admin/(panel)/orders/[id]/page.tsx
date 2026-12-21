@@ -47,7 +47,7 @@ export default async function OrderPage(props: PageProps<"/admin/orders/[id]">) 
             <ul className="divide-y divide-ink/5 text-sm">
               {o.items.map((i) => (
                 <li key={i.id} className="flex justify-between gap-4 py-2.5">
-                  <span>{i.qty} × {i.name} <span className="font-mono text-xs text-muted">{i.sku}</span></span>
+                  <span>{i.qty} × {i.name} <span className="font-mono text-xs text-muted">{i.sku}</span>{i.returnedQty > 0 && <span className="ml-2 rounded-full bg-red/15 px-2 py-0.5 text-xs text-red">{i.returnedQty} returned</span>}</span>
                   <b>{pkr(i.unitPrice * i.qty)}</b>
                 </li>
               ))}
@@ -57,6 +57,7 @@ export default async function OrderPage(props: PageProps<"/admin/orders/[id]">) 
               {o.discount > 0 && <div className="flex justify-between text-muted"><dt>Discount</dt><dd>−{pkr(o.discount)}</dd></div>}
               <div className="flex justify-between text-muted"><dt>Delivery</dt><dd>{o.shippingFee ? pkr(o.shippingFee) : "Free"}</dd></div>
               <div className="flex justify-between text-base font-bold"><dt>Total</dt><dd>{pkr(o.total)}</dd></div>
+              {o.refundedTotal > 0 && <div className="flex justify-between text-red"><dt>Refunded for returns</dt><dd>−{pkr(o.refundedTotal)}</dd></div>}
             </dl>
           </Panel>
 
@@ -214,6 +215,7 @@ export default async function OrderPage(props: PageProps<"/admin/orders/[id]">) 
                 </Field>
                 <Field label="Reason"><input name="reason" required className="field" /></Field>
                 <Submit variant="red">Finalise</Submit>
+                {o.paymentStatus === "PAID" && <Link href={`/admin/pos/returns?order=${o.id}`} className="block text-sm text-blue">Return only some items →</Link>}
                 <p className="text-xs text-muted">Refund the customer through the original payment method; stock, reports and PB Points are updated automatically.{isOwner ? " To correct a sale, delete it and ring it up again at the POS — both are in the audit log." : ""}</p>
               </ActionForm>
             </Panel>

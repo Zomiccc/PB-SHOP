@@ -9,12 +9,12 @@ import { suggestCodes } from "@/lib/barcode";
 import { assertVariantGrade } from "@/lib/grade";
 import { assertImeiFree, receiveStock } from "@/lib/inventory";
 import { saveUpload, StorageUnavailableError } from "@/lib/storage";
-import { slugify } from "@/lib/format";
+import { slugify, specsFrom } from "@/lib/format";
 import { ACCESSORY_WARRANTY, PART_TYPES, USED_WARRANTY, USED_WARRANTY_OPTIONS } from "@/lib/constants";
 import { saveDevicePhotos } from "@/lib/device-photos";
 import { resolveAccessoryCategory } from "@/lib/categories";
 import type { FormState } from "./auth";
-import { int, optStr, run, str } from "./util";
+import { bool, int, optStr, run, str } from "./util";
 
 export type ItemCategory = "PHONE" | "TABLET" | "PART" | "ACCESSORY";
 
@@ -98,14 +98,22 @@ export async function createItemAction(_: FormState, f: FormData): Promise<FormS
             description: str(f, "description"),
             images: JSON.stringify(images),
             loyaltyEligible: category === "PHONE",
+            specs: JSON.stringify(specsFrom(str(f, "specs"))),
+            posOnly: category !== "PART" && bool(f, "posOnly"),
             // New devices go live straight away; the 3D model and photos can follow.
             active: true,
           },
         });
         await audit({ staffId: staff.id, action: "ITEM_CREATED", entityType: "PRODUCT", entityId: product.id, recordLabel: `${product.name} (${category})`, after: { category, condition, brand, name } }, tx);
-      } else if (images.length) {
+      } else {
         const prev = JSON.parse(product.images || "[]") as string[];
-        await tx.product.update({ where: { id: product.id }, data: { images: JSON.stringify([...prev, ...images]) } });
+        const specs = specsFrom(str(f, "specs"));
+        const data = {
+          ...(images.length ? { images: JSON.stringify([...prev, ...images]) } : {}),
+          ...(Object.keys(specs).length ? { specs: JSON.stringify({ ...JSON.parse(product.specs || "{}"), ...specs }) } : {}),
+          ...(bool(f, "posOnly") && category !== "PART" ? { posOnly: true } : {}),
+        };
+        if (Object.keys(data).length) await tx.product.update({ where: { id: product.id }, data });
       }
 
       const v = await tx.variant.create({

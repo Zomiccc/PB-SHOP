@@ -3,7 +3,9 @@ import { DeskTabs } from "@/components/admin/DeskTabs";
 import type { InstallmentListing } from "@prisma/client";
 import { db } from "@/lib/db";
 import { pkr } from "@/lib/format";
-import { AVAILABILITY, maskCnic, monthlyPayment } from "@/lib/installments";
+import { AVAILABILITY, headlineManual, maskCnic, plansOf } from "@/lib/installments";
+import { getSetting } from "@/lib/settings";
+import { PlanRows } from "@/components/admin/PlanRows";
 import { INSTALLMENT_BRANDS, brandBySlug } from "@/lib/brands";
 import { Badge, Field, PageTitle, Panel, Table, Td, dt, statusTone } from "@/components/admin/Primitives";
 import { ActionForm, Submit } from "@/components/admin/ui";
@@ -24,6 +26,9 @@ export default async function InstallmentsAdminPage() {
     // Upcoming and recent online requests with their appointment (v6 §7).
     recentInstallmentRequests(),
   ]);
+  const { partnerName } = await getSetting("installmentCalc");
+  // Company names already used on any phone, offered as suggestions.
+  const partners = [...new Set([partnerName, ...listings.flatMap((l) => plansOf(l, partnerName).map((p) => p.partner))].filter(Boolean))];
   return (
     <>
       <DeskTabs tabs={[{ href: "/admin/installments/sales/new", label: "New installment sale" }, { href: "/admin/installments", label: "Records" }]} active={1} />
@@ -76,7 +81,11 @@ export default async function InstallmentsAdminPage() {
                   <span className="font-mono text-xs text-muted">#{i + 1}</span>
                   <span className="rounded bg-ink/10 px-1.5 py-0.5 font-mono text-[0.65rem] uppercase">{brandBySlug(l.brand)?.name ?? l.brand ?? "—"}</span>
                   <b>{l.model}</b>
-                  <span className="text-muted">{pkr(monthlyPayment(l))}/mo · {l.durationMonths} mo</span>
+                  {(() => {
+                    const plans = plansOf(l, partnerName);
+                    const h = headlineManual(plans);
+                    return <span className="text-muted">{h ? `from ${pkr(h.monthly)}/mo · ${plans.length} plan${plans.length === 1 ? "" : "s"} · ${new Set(plans.map((p) => p.partner)).size} compan${new Set(plans.map((p) => p.partner)).size === 1 ? "y" : "ies"}` : "no plans yet"}</span>;
+                  })()}
                   <Badge tone={l.availability === "AVAILABLE" ? "green" : l.availability === "LIMITED" ? "gold" : "red"}>{AVAILABILITY[l.availability as keyof typeof AVAILABILITY]}</Badge>
                   {!l.active && <Badge>hidden</Badge>}
                   <span className="ml-auto flex gap-1">
@@ -85,7 +94,7 @@ export default async function InstallmentsAdminPage() {
                   </span>
                 </summary>
                 <div className="space-y-3 border-t border-ink/10 p-4">
-                  <ListingForm l={l} />
+                  <ListingForm l={l} partners={partners} partnerName={partnerName} />
                   <ActionForm action={deleteListingAction} confirm={`Remove “${l.model}” from the homepage?${l._count.sales ? " Past sales keep their record." : ""}`}>
                     <input type="hidden" name="id" value={l.id} />
                     <Submit variant="ghost">Remove listing</Submit>
@@ -95,7 +104,7 @@ export default async function InstallmentsAdminPage() {
             ))}
             <details className="rounded-xl border-2 border-dashed border-ink/15" open={listings.length === 0}>
               <summary className="cursor-pointer p-3 text-sm font-semibold text-blue">+ Add installment phone</summary>
-              <div className="border-t border-ink/10 p-4"><ListingForm /></div>
+              <div className="border-t border-ink/10 p-4"><ListingForm partners={partners} partnerName={partnerName} /></div>
             </details>
           </div>
         </Panel>
@@ -128,7 +137,7 @@ function Move({ id, dir, disabled }: { id: string; dir: "up" | "down"; disabled:
   );
 }
 
-function ListingForm({ l }: { l?: InstallmentListing }) {
+function ListingForm({ l, partners, partnerName }: { l?: InstallmentListing; partners: string[]; partnerName: string }) {
   return (
     <ActionForm action={saveListingAction} resetOnSuccess={!l} className="space-y-3">
       <input type="hidden" name="id" value={l?.id ?? ""} />
@@ -142,23 +151,19 @@ function ListingForm({ l }: { l?: InstallmentListing }) {
         <Field label="Phone model"><input name="model" defaultValue={l?.model} required placeholder="Infinix Hot 50 · 8GB / 256GB" className="field" /></Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Regular price (Rs)"><input name="regularPrice" type="number" min={1} defaultValue={l?.regularPrice} required className="field" /></Field>
-        <Field label="Installment total (Rs)"><input name="installmentTotal" type="number" min={1} defaultValue={l?.installmentTotal} required className="field" /></Field>
-        <Field label="Interest / markup %"><input name="interestPercent" type="number" step="0.01" min={0} defaultValue={l?.interestPercent ?? 0} className="field" /></Field>
-        <Field label="Down payment (Rs)"><input name="downPayment" type="number" min={0} defaultValue={l?.downPayment} required className="field" /></Field>
-        <Field label="Duration (months)"><input name="durationMonths" type="number" min={1} max={60} defaultValue={l?.durationMonths ?? 9} required className="field" /></Field>
+        <Field label="Cash price (Rs)"><input name="regularPrice" type="number" min={1} defaultValue={l?.regularPrice} required className="field" /></Field>
         <Field label="Availability">
           <select name="availability" defaultValue={l?.availability ?? "AVAILABLE"} className="field">
             {Object.entries(AVAILABILITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
       </div>
+      <PlanRows initial={l ? plansOf(l, partnerName) : []} partners={partners} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Model number (optional)"><input name="modelNo" defaultValue={l?.modelNo ?? ""} placeholder="X6879" className="field" /></Field>
         <Field label="Colours (optional)" hint="Comma-separated"><input name="colors" defaultValue={l?.colors ?? ""} placeholder="Mist Titanium, Midnight Black" className="field" /></Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Plan label (optional)"><input name="planLabel" defaultValue={l?.planLabel ?? ""} placeholder="9 monthly payments" className="field" /></Field>
         <Field label="Image URL (optional)" hint="https://… or /path"><input name="imageUrl" defaultValue={l?.imageUrl ?? ""} className="field" /></Field>
       </div>
       <div className="flex items-center justify-between">

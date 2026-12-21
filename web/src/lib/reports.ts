@@ -45,7 +45,7 @@ export async function financeReport(f: ReportFilters) {
     wantSales
       ? db.orderItem.findMany({
           where: { variant, order: { paymentStatus: "PAID", createdAt: when, ...(f.staffId ? { staffId: f.staffId } : {}) } },
-          select: { qty: true, unitPrice: true, unitCost: true },
+          select: { qty: true, returnedQty: true, unitPrice: true, unitCost: true },
         })
       : [],
     db.stockMovement.findMany({
@@ -55,5 +55,7 @@ export async function financeReport(f: ReportFilters) {
       include: { variant: { include: { product: true } }, staff: true, order: true },
     }),
   ]);
-  return { summary: summarise(purchases, lines), movements };
+  // Units returned through POS → Return product are not sales.
+  const sold = lines.map((l) => ({ qty: l.qty - l.returnedQty, unitPrice: l.unitPrice, unitCost: l.unitCost })).filter((l) => l.qty > 0);
+  return { summary: summarise(purchases, sold), movements };
 }

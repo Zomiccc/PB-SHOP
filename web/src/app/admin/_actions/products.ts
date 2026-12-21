@@ -38,6 +38,7 @@ async function productData(f: FormData) {
     specs: JSON.stringify(specs),
     finishHex: optStr(f, "finishHex"),
     featured: bool(f, "featured"),
+    posOnly: bool(f, "posOnly"),
     loyaltyEligible: bool(f, "loyaltyEligible"),
     sketchfabUid: optStr(f, "sketchfabUid"),
     metaTitle: optStr(f, "metaTitle"),

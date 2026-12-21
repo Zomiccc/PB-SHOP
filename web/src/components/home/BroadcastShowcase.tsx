@@ -82,12 +82,20 @@ function Card({ b, preview }: { b: LiveBroadcast; preview: boolean }) {
     <div className="overflow-hidden rounded-[1.4rem] bg-card text-center ring-1 ring-gold/30">
       {m && (
         <div className="relative bg-black">
-          {m.type === "VIDEO" ? (
-            <video key={m.url} src={m.url} controls playsInline preload="metadata" className="mx-auto max-h-[60svh] w-full bg-black object-contain" />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- admin uploads of any size; served from our own media route
-            <img src={m.url} alt="" className="mx-auto max-h-[60svh] w-full object-contain" loading="lazy" />
-          )}
+          {/* Picture layout chosen by the admin (Dec 2026): a wide 16:9 frame, or a tall 4:5 poster frame. The whole
+              picture always shows (no cropping); the frame's edges are filled with a soft blur of the same picture. */}
+          <div className={cn("relative mx-auto w-full overflow-hidden", b.orientation === "PORTRAIT" ? "aspect-[4/5] max-h-[70svh] max-w-[min(100%,calc(70svh*0.8))]" : "aspect-video")}>
+            {m.type === "IMAGE" && (
+              // eslint-disable-next-line @next/next/no-img-element -- decorative blurred backdrop
+              <img src={m.url} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl" />
+            )}
+            {m.type === "VIDEO" ? (
+              <video key={m.url} src={m.url} controls playsInline preload="metadata" className="relative h-full w-full bg-black object-contain" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- admin uploads of any size; served from our own media route
+              <img src={m.url} alt="" className="relative h-full w-full object-contain" loading="lazy" />
+            )}
+          </div>
           {media.length > 1 && (
             <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1.5">
               {media.map((x, i) => (

@@ -37,7 +37,7 @@ export default async function BroadcastsPage() {
                 <details>
                   <summary className="cursor-pointer text-sm font-semibold">{b.title ? <>{b.title}<span className="block font-normal text-muted">{b.message}</span></> : b.message}</summary>
                   <div className="mt-4">
-                    <BroadcastForm products={products} b={{ id: b.id, title: b.title, message: b.message, ctaLabel: b.ctaLabel, ctaHref: b.ctaHref, startsAt: toPktInput(b.startsAt), endsAt: toPktInput(b.endsAt), active: b.active, media }} />
+                    <BroadcastForm products={products} b={{ id: b.id, title: b.title, message: b.message, ctaLabel: b.ctaLabel, ctaHref: b.ctaHref, startsAt: toPktInput(b.startsAt), endsAt: toPktInput(b.endsAt), active: b.active, media, orientation: b.orientation }} />
                   </div>
                 </details>
                 <div className="mt-3 flex flex-wrap gap-2">

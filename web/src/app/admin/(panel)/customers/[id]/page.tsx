@@ -5,7 +5,7 @@ import { pkr } from "@/lib/format";
 import { Badge, Field, PageTitle, Panel, Table, Td, dt, statusTone } from "@/components/admin/Primitives";
 import { ActionForm, Submit } from "@/components/admin/ui";
 import { NotesList } from "@/components/admin/NotesList";
-import { addNoteAction, adjustPointsAction, deleteCustomerAction, redeemRewardAction, updatePassportAction } from "../../../_actions/operations";
+import { addNoteAction, adjustPointsAction, customerResetCodeAction, deleteCustomerAction, redeemRewardAction, updatePassportAction } from "../../../_actions/operations";
 import { requireStaffPage } from "@/lib/staff";
 import { availablePoints } from "@/lib/loyalty";
 import { getSetting } from "@/lib/settings";
@@ -58,6 +58,18 @@ export default async function CustomerPage(props: PageProps<"/admin/customers/[i
         <Panel title="Award PB Points" id="award">
           <AwardPointsForm customer={{ id: c.id, name: c.name, passportNo: c.passportNo, points: c.loyaltyPoints }} />
           <p className="mt-2 text-xs text-muted">Extra points for this customer (e.g. goodwill or a promotion). Shows in their points history as a separate manual award with your name and the time; the points expire like any other.</p>
+        </Panel>
+
+        <Panel title="Forgot password" id="reset">
+          {c.passwordHash ? (
+            <ActionForm action={customerResetCodeAction} confirm={`Have you checked this is really ${c.name} (in person, or a call from ${c.phone})?`} className="space-y-2">
+              <input type="hidden" name="customerId" value={c.id} />
+              <p className="text-sm text-muted">If the customer can&apos;t log in and didn&apos;t get a code by message, check it&apos;s them, then give them a one-time code. They enter it on the website under <b>Log in → Forgot password?</b> and choose a new password.</p>
+              <Submit variant="ghost">Give a reset code</Submit>
+            </ActionForm>
+          ) : (
+            <p className="text-sm text-muted">No online account yet — the customer can create one on the website with this mobile number.</p>
+          )}
         </Panel>
 
         <Panel title="Rewards details" id="passport">

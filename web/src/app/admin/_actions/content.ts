@@ -6,9 +6,7 @@ import { audit } from "@/lib/audit";
 import { requireStaff } from "@/lib/staff";
 import { parseMedia, parsePkt, safeHref } from "@/lib/broadcasts";
 import { notifyVisitorsBroadcast } from "@/lib/push";
-import { AVAILABILITY, planProblem } from "@/lib/installments";
-import { termList } from "@/lib/finance";
-import { getSetting } from "@/lib/settings";
+import { AVAILABILITY, headlineManual, parsePlans, planProblem } from "@/lib/installments";
 import { brandSlugFor, isApplePhone } from "@/lib/brands";
 import type { FormState } from "./auth";
 import { bool, diff, int, optStr, run, str } from "./util";
@@ -37,7 +35,8 @@ export async function saveBroadcastAction(_: FormState, f: FormData): Promise<Fo
     const media = JSON.stringify(parseMedia(str(f, "media")));
     const title = optStr(f, "title");
     if (title && title.length > 80) throw new Error("Keep the title under 80 characters");
-    const data = { title, message, media, ctaLabel: optStr(f, "ctaLabel"), ctaHref, startsAt: date(f, "startsAt"), endsAt: date(f, "endsAt"), active: bool(f, "active") };
+    const orientation = str(f, "orientation") === "PORTRAIT" ? "PORTRAIT" : "LANDSCAPE";
+    const data = { title, message, media, orientation, ctaLabel: optStr(f, "ctaLabel"), ctaHref, startsAt: date(f, "startsAt"), endsAt: date(f, "endsAt"), active: bool(f, "active") };
     if (data.startsAt && data.endsAt && data.endsAt <= data.startsAt) throw new Error("End must be after start");
     const id = str(f, "id");
     let published = false;
@@ -99,7 +98,16 @@ function listingData(f: FormData) {
   const model = str(f, "model");
   if (model.length < 2) throw new Error("Enter the phone model");
   if (isApplePhone(`${optStr(f, "brand") ?? ""} ${model}`)) throw new Error("Installments aren't offered on iPhone");
-  const interest = Number(str(f, "interestPercent") || "0");
+  // Dec 2026: the owner types each plan by hand (company, down payment, months, monthly); no formula is applied.
+  const plans = parsePlans(str(f, "plans"));
+  if (!plans.length) throw new Error("Add at least one plan: finance company, down payment, months and monthly amount");
+  const raw = JSON.parse(str(f, "plans") || "[]") as unknown[];
+  if (Array.isArray(raw) && raw.length > plans.length) throw new Error("Every plan needs a company, a down payment, 1–60 months and a monthly amount");
+  // The older single-plan columns follow the headline plan (lowest monthly) so receipts and sales stay consistent.
+  const h = headlineManual(plans)!;
+  const regularPrice = int(f, "regularPrice") ?? 0;
+  const installmentTotal = h.down + h.monthly * h.months;
+  const interest = regularPrice > 0 ? Math.max(0, ((installmentTotal - regularPrice) / regularPrice) * 100) : 0;
   const data = {
     brand: optStr(f, "brand") ?? brandSlugFor(null, model),
     model,
@@ -107,12 +115,13 @@ function listingData(f: FormData) {
     colors: optStr(f, "colors"),
     productId: optStr(f, "productId"),
     imageUrl: optStr(f, "imageUrl"),
-    regularPrice: int(f, "regularPrice") ?? 0,
-    installmentTotal: int(f, "installmentTotal") ?? 0,
-    interestPercent: Number.isFinite(interest) ? Math.round(interest * 100) / 100 : -1,
-    downPayment: int(f, "downPayment") ?? 0,
-    durationMonths: int(f, "durationMonths") ?? 0,
-    planLabel: optStr(f, "planLabel"),
+    regularPrice,
+    installmentTotal,
+    interestPercent: Math.min(200, Math.round(interest * 100) / 100),
+    downPayment: h.down,
+    durationMonths: h.months,
+    planLabel: `${h.months} monthly payments`,
+    plans: JSON.stringify(plans),
     availability: str(f, "availability") in AVAILABILITY ? str(f, "availability") : "AVAILABLE",
     active: bool(f, "active"),
   };
@@ -127,9 +136,6 @@ export async function saveListingAction(_: FormState, f: FormData): Promise<Form
   const staff = await requireStaff();
   return run(async () => {
     const data = listingData(f);
-    // Only the plan lengths offered on the website (Settings → Installment calculator), e.g. 3 / 6 / 9 months.
-    const terms = termList(await getSetting("installmentCalc"));
-    if (terms.length && !terms.includes(data.durationMonths)) throw new Error(`Duration must be one of the offered plans: ${terms.join(", ")} months`);
     const id = str(f, "id");
     await db.$transaction(async (tx) => {
       if (id) {

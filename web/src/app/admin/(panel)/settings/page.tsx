@@ -5,8 +5,7 @@ import { requireStaffPage } from "@/lib/staff";
 import { getSetting } from "@/lib/settings";
 import { Badge, Field, PageTitle, Panel } from "@/components/admin/Primitives";
 import { ActionForm, Submit } from "@/components/admin/ui";
-import { saveCompanyPoliciesAction, saveRewardAction, saveSettingAction } from "../../_actions/owner";
-import { brandsWithListings } from "@/lib/brands";
+import { saveRewardAction, saveSettingAction } from "../../_actions/owner";
 
 export const metadata = { title: "Settings & rules" };
 
@@ -23,7 +22,6 @@ export default async function SettingsPage() {
     getSetting("customSkins"),
     getSetting("installmentAppointments"),
   ]);
-  const companies = brandsWithListings(await db.installmentListing.findMany({ where: { active: true }, select: { brand: true } }));
 
   return (
     <>
@@ -31,7 +29,7 @@ export default async function SettingsPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="Installment calculator" className="xl:col-span-2">
           <p className="mb-4 text-sm text-muted">
-            Shown on <a href="/installments" target="_blank" className="text-blue underline">/installments</a> and on every phone page. These are the main settings; each company can have its own down payment and markup below.
+            Shown on <a href="/installments" target="_blank" className="text-blue underline">/installments</a> and on every phone page. Each phone&apos;s own plans (down payment, months and monthly amount for every finance company) are entered by hand in <a href="/admin/installments" className="text-blue underline">Admin → Installments</a>; the settings here are only for the general “any price” calculator.
           </p>
           <ActionForm action={saveSettingAction} className="space-y-4">
             <input type="hidden" name="key" value="installmentCalc" />
@@ -39,8 +37,6 @@ export default async function SettingsPage() {
               <Field label="Company name" hint="The financing company"><input name="partnerName" defaultValue={financing.partnerName} className="field" /></Field>
               <Field label="Down-payment choices %" hint="Comma-separated, e.g. 20,30,40 — the lowest is the minimum"><input name="downPaymentOptions" defaultValue={financing.downPaymentOptions} className="field" /></Field>
               <Field label="Plans (number of terms)" hint="Comma-separated, e.g. 3,6,9"><input name="termOptions" defaultValue={financing.termOptions} className="field" /></Field>
-              <Field label="Markup % per month" hint="Flat, on the financed amount"><input name="markupPercentPerMonth" type="number" step="0.01" min={0} defaultValue={financing.markupPercentPerMonth} className="field" /></Field>
-              <Field label="Lowest eligible price (Rs)"><input name="minPrice" type="number" min={0} defaultValue={financing.minPrice} className="field" /></Field>
             </div>
             {/* Follow-up (25 Nov): the rarely used settings, closed by default. */}
             <details className="rounded-xl bg-white/5 px-4 py-3">
@@ -62,41 +58,6 @@ export default async function SettingsPage() {
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={financing.enabled} className="h-4 w-4" /> Show installments on the website</label>
               <Submit>Save calculator</Submit>
             </div>
-          </ActionForm>
-        </Panel>
-
-        <Panel title="Installment policy per company" className="xl:col-span-2" id="company-policies">
-          <p className="mb-4 text-sm text-muted">
-            Each company has its own down payment and markup. Fill only what differs from the main calculator above — an empty box uses the main setting. The lowest down-payment choice is that company&apos;s minimum (it can start at 20%). The website&apos;s plans and calculator use these for that company&apos;s phones.
-          </p>
-          <ActionForm action={saveCompanyPoliciesAction} className="space-y-3">
-            <input type="hidden" name="brands" value={companies.map((c) => c.slug).join(",")} />
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wider text-muted">
-                    <th className="py-2 pr-3">Company</th>
-                    <th className="py-2 pr-3">Down-payment choices %</th>
-                    <th className="py-2 pr-3">Plans (months)</th>
-                    <th className="py-2">Markup % / month</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {companies.map((c) => {
-                    const p = financing.companies?.[c.slug] ?? {};
-                    return (
-                      <tr key={c.slug} className="border-t border-ink/10">
-                        <td className="py-2 pr-3 font-semibold">{c.name}</td>
-                        <td className="py-2 pr-3"><input name={`${c.slug}.downPaymentOptions`} defaultValue={p.downPaymentOptions ?? ""} placeholder={financing.downPaymentOptions} className="field !py-2" /></td>
-                        <td className="py-2 pr-3"><input name={`${c.slug}.termOptions`} defaultValue={p.termOptions ?? ""} placeholder={financing.termOptions} className="field !py-2" /></td>
-                        <td className="py-2"><input name={`${c.slug}.markupPercentPerMonth`} type="number" step="0.01" min={0} max={99} defaultValue={p.markupPercentPerMonth ?? ""} placeholder={String(financing.markupPercentPerMonth)} className="field !py-2" /></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <Submit>Save company policies</Submit>
           </ActionForm>
         </Panel>
 

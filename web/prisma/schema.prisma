@@ -178,6 +178,7 @@ model Product {
   compatibleModel String? // spare parts: e.g. "iPhone 13 / 13 Pro"
   description     String
   specs           String  @default("{}") // JSON key/value spec sheet
+  posOnly         Boolean @default(false) // in-store POS billing only: never listed on the website (Dec 2026)
   images          String  @default("[]") // JSON array of image URLs
   finishHex       String? // colour used to tint the procedural 3D phone when no GLB exists
   featured        Boolean @default(false)
@@ -300,6 +301,7 @@ model Model3DJob {
 model Order {
   id               String    @id @default(cuid())
   number           String    @unique // PB-100001
+  refundedTotal    Int       @default(0) // money given back for returned items (Dec 2026)
   channel          String // ONLINE | POS
   customerId       String?
   customer         Customer? @relation(fields: [customerId], references: [id])
@@ -346,6 +348,7 @@ model OrderItem {
   unitPrice Int
   unitCost  Int? // purchase price snapshot for profit / margin
   qty       Int
+  returnedQty Int @default(0) // units brought back through POS → Return product (Dec 2026)
 }
 
 /// Gateway transaction. Never stores card/bank credentials — only references and status.
@@ -538,6 +541,21 @@ model Review {
 
 /// Phones on installments shown in the homepage section. Informational only: no online checkout —
 /// customers visit the store with their CNIC. Managed (add / edit / reorder / remove) in Admin → Installments.
+/// Customer "Forgot password" codes (Dec 2026). Only a hash of the 6-digit code is stored; 15 minutes, 5 tries, one use.
+model PasswordReset {
+  id         String    @id @default(cuid())
+  customerId String
+  codeHash   String
+  via        String // SMS | WHATSAPP | EMAIL | STAFF (given at the counter after checking the customer)
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  usedAt     DateTime?
+  staffId    String? // who gave a counter code
+  createdAt  DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+}
+
 model InstallmentListing {
   id               String   @id @default(cuid())
   brand            String? // brand slug for the installment picker, e.g. "infinix", "tecno" (src/lib/brands.ts)
@@ -552,6 +570,7 @@ model InstallmentListing {
   downPayment      Int
   durationMonths   Int
   planLabel        String? // e.g. "12 monthly payments"
+  plans            String   @default("[]") // JSON [{partner, down, months, monthly}] — the owner's own plans for this phone, per finance company (Dec 2026)
   availability     String   @default("AVAILABLE") // AVAILABLE | LIMITED | OUT_OF_STOCK
   active           Boolean  @default(true)
   sortOrder        Int      @default(0)
@@ -669,6 +688,7 @@ model Broadcast {
   title       String? // announcement heading (shown in the top banner and the notification bell)
   message     String
   media       String    @default("[]") // JSON [{url, type: IMAGE | VIDEO}] — pictures / videos shown with the text (v6 §1–§2)
+  orientation String    @default("LANDSCAPE") // LANDSCAPE | PORTRAIT — how the picture is framed on the homepage (Dec 2026)
   ctaLabel    String?
   ctaHref     String?
   active      Boolean   @default(false) // published

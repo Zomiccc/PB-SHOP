@@ -11,6 +11,8 @@ import { restoreOrderStock } from "@/lib/inventory";
 import { changeRepairStatus } from "@/lib/repairs";
 import { earnPoints, pointsForRepair, repairDiscount, spendPoints, syncBalance } from "@/lib/loyalty";
 import { getSetting } from "@/lib/settings";
+import { returnItems } from "@/lib/returns";
+import { ResetError, staffResetCode } from "@/lib/password-reset";
 import { notify } from "@/lib/notify";
 import { nextRewardsId } from "@/lib/rewards-id";
 import { parseBirthday } from "@/lib/passport";
@@ -381,4 +383,34 @@ export async function deleteCustomerAction(_: FormState, f: FormData): Promise<F
   });
   if (res?.ok) redirect("/admin/customers?deleted=1");
   return res;
+}
+
+/** POS → Return product (Dec 2026): some or all items of a past sale come back. */
+export async function returnProductAction(_: FormState, f: FormData): Promise<FormState> {
+  const staff = await requireStaff();
+  return run(async () => {
+    const orderId = str(f, "orderId");
+    const lines = [...f.keys()].filter((k) => k.startsWith("qty_")).map((k) => ({ itemId: k.slice(4), qty: Number(str(f, k)) || 0 }));
+    const typed = str(f, "refund").replace(/[,\s]/g, "");
+    const r = await returnItems({ orderId, lines, reason: str(f, "reason"), staffId: staff.id, refund: typed === "" ? null : Number(typed) });
+    revalidatePath(`/admin/orders/${orderId}`);
+    revalidatePath("/admin/pos/returns");
+    return `Returned ${r.list} from ${r.number}. Give the customer Rs ${r.refund.toLocaleString("en-PK")}.${r.pointsBack ? ` ${r.pointsBack} PB Points taken back.` : ""}${r.allBack ? " The whole bill is now Returned." : ""}`;
+  });
+}
+
+/** Forgot password at the counter (Dec 2026): staff check the customer, then read out a one-time code. */
+export async function customerResetCodeAction(_: FormState, f: FormData): Promise<FormState> {
+  const staff = await requireStaff();
+  return run(async () => {
+    const id = str(f, "customerId");
+    try {
+      const code = await staffResetCode(id, staff.id);
+      await audit({ staffId: staff.id, action: "CUSTOMER_RESET_CODE", entityType: "CUSTOMER", entityId: id, recordLabel: "Password reset code given at the counter" });
+      return `Reset code: ${code} — give it only to the customer, after checking it's them. It works once, for 15 minutes, on the website's "Forgot password?" screen.`;
+    } catch (e) {
+      if (e instanceof ResetError) throw new Error(e.message);
+      throw e;
+    }
+  });
 }

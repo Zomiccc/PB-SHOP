@@ -8,7 +8,7 @@ import { uploadMedia } from "@/lib/upload-client";
 import { shrinkImage } from "../ui/FileField";
 import { BroadcastShowcase } from "../home/BroadcastShowcase";
 
-type Initial = { id: string; title: string | null; message: string; ctaLabel: string | null; ctaHref: string | null; startsAt: string; endsAt: string; active: boolean; media: BroadcastMedia[] };
+type Initial = { id: string; title: string | null; message: string; ctaLabel: string | null; ctaHref: string | null; startsAt: string; endsAt: string; active: boolean; media: BroadcastMedia[]; orientation?: string };
 
 /**
  * Create / edit a broadcast (v6 §2): text, pictures and videos, start/end dates and a live preview of exactly
@@ -20,6 +20,7 @@ export function BroadcastForm({ b, products = [] }: { b?: Initial; products?: { 
   const [ctaLabel, setCtaLabel] = useState(b?.ctaLabel ?? "");
   const [ctaHref, setCtaHref] = useState(b?.ctaHref ?? "");
   const [media, setMedia] = useState<BroadcastMedia[]>(b?.media ?? []);
+  const [orientation, setOrientation] = useState<"LANDSCAPE" | "PORTRAIT">(b?.orientation === "PORTRAIT" ? "PORTRAIT" : "LANDSCAPE");
   const [progress, setProgress] = useState<{ name: string; pct: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -108,6 +109,19 @@ export function BroadcastForm({ b, products = [] }: { b?: Initial; products?: { 
         {problem && <p role="alert" className="mt-2 rounded-lg bg-red/10 px-3 py-2 text-sm text-red">{problem}</p>}
       </div>
 
+      <fieldset>
+        <legend className="label">Picture layout</legend>
+        <input type="hidden" name="orientation" value={orientation} />
+        <div className="grid grid-cols-2 gap-2">
+          {([["LANDSCAPE", "Landscape", "Wide picture (16:9)"], ["PORTRAIT", "Vertical / portrait", "Tall picture, e.g. a poster (4:5)"]] as const).map(([k, label, hint]) => (
+            <button key={k} type="button" onClick={() => setOrientation(k)} aria-pressed={orientation === k} className={`flex items-center gap-3 rounded-xl border p-3 text-left text-sm ${orientation === k ? "border-gold bg-gold/10" : "border-white/15"}`}>
+              <span className={`shrink-0 rounded border-2 ${orientation === k ? "border-gold" : "border-white/40"} ${k === "LANDSCAPE" ? "h-6 w-10" : "h-10 w-7"}`} />
+              <span><b className="block">{label}</b><span className="text-xs text-muted">{hint}</span></span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block"><span className="label">Button text (optional)</span><input name="ctaLabel" value={ctaLabel} onChange={(e) => setCtaLabel(e.target.value)} placeholder="Shop the sale" className="field" /></label>
         <label className="block">
@@ -124,7 +138,7 @@ export function BroadcastForm({ b, products = [] }: { b?: Initial; products?: { 
         {showPreview && (
           <div className="mt-3 rounded-2xl bg-black p-4">
             <p className="mb-3 text-center text-xs uppercase tracking-[0.18em] text-white/40">As shown beneath Shop Phones</p>
-            {message.trim().length >= 3 ? <BroadcastShowcase preview broadcasts={[{ id: "preview", title: title || null, message, ctaLabel: ctaLabel || null, ctaHref: ctaHref || null, media }]} /> : <p className="text-center text-sm text-white/50">Write the message to see the preview.</p>}
+            {message.trim().length >= 3 ? <BroadcastShowcase preview broadcasts={[{ id: "preview", title: title || null, message, ctaLabel: ctaLabel || null, ctaHref: ctaHref || null, media, orientation }]} /> : <p className="text-center text-sm text-white/50">Write the message to see the preview.</p>}
           </div>
         )}
       </div>

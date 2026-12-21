@@ -59,7 +59,7 @@ export default async function ProductsPage(props: PageProps<"/admin/products">) 
                 <Td>{prices.length ? pkr(Math.min(...prices)) : "—"}</Td>
                 <Td><Badge tone={stock <= 0 ? "red" : low ? "gold" : "green"}>{stock}</Badge></Td>
                 <Td>{p.model3dKind ? <Badge tone="blue">{p.model3dKind === "GLB" ? "GLB" : "6-photo"}</Badge> : <span className="text-xs text-muted">default</span>}</Td>
-                <Td>{p.active ? <Badge tone="green">Live</Badge> : <Badge>Hidden</Badge>}</Td>
+                <Td>{!p.active ? <Badge>Hidden</Badge> : p.posOnly ? <Badge tone="gold">POS only</Badge> : <Badge tone="green">Live</Badge>}</Td>
               </tr>
             );
           })}

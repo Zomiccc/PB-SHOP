@@ -25,6 +25,8 @@ export function monthlyPayment(l: { installmentTotal: number; downPayment: numbe
   return Math.ceil(Math.max(0, l.installmentTotal - l.downPayment) / l.durationMonths);
 }
 
+export { headlineManual, parsePlans, plansOf, type ManualPlan } from "./installment-plans";
+
 /** Validates an admin-entered plan; returns an error message or null. */
 export function planProblem(l: { regularPrice: number; installmentTotal: number; downPayment: number; durationMonths: number; interestPercent: number }) {
   if (l.regularPrice <= 0) return "Regular price must be more than 0";

@@ -108,7 +108,8 @@ function toDTO(p: Row): ProductDTO {
 }
 
 /** Spare parts are stock for the repair lab and the till only — never listed in the online shop. */
-const SHOP = { active: true, type: { not: "PART" } } as const;
+// POS-only products (Dec 2026) stay in the till but never show on the website.
+const SHOP = { active: true, posOnly: false, type: { not: "PART" } } as const;
 
 export async function listProducts(where: { type?: ProductType; condition?: "NEW" | "USED"; featured?: boolean } = {}) {
   const rows = await db.product.findMany({
@@ -126,7 +127,7 @@ export async function getProductBySlug(slug: string) {
 
 export async function getRelated(p: ProductDTO, take = 4) {
   const rows = await db.product.findMany({
-    where: { active: true, id: { not: p.id }, type: p.type, ...(isDevice(p.type) ? { condition: p.condition } : {}) },
+    where: { active: true, posOnly: false, id: { not: p.id }, type: p.type, ...(isDevice(p.type) ? { condition: p.condition } : {}) },
     include,
     take: 12,
   });

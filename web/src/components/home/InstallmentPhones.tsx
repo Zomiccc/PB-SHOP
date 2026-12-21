@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { InstallmentListing } from "@prisma/client";
 import { pkr } from "@/lib/format";
-import { AVAILABILITY, STORE_VISIT_NOTICE, monthlyPayment, type Availability } from "@/lib/installments";
-import { configFor, headlinePlan, type FinancingConfig } from "@/lib/finance";
+import { AVAILABILITY, STORE_VISIT_NOTICE, type Availability } from "@/lib/installments";
+import { headlineManual, plansOf } from "@/lib/installment-plans";
+import type { FinancingConfig } from "@/lib/finance";
 import { ProductArt } from "../product/ProductArt";
 import { Icon } from "../ui/Icon";
 import { Reveal } from "../ui/Reveal";
@@ -56,10 +57,12 @@ export function InstallmentPhones({ listings, brands = [], heading = true, showC
         )}
         <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
           {listings.map((l, i) => {
-            // The company's own policy (Nov 2026): lowest down payment, longest plan; else the saved listing figures.
-            const q = config ? headlinePlan(l.regularPrice, configFor(config, l.brand)) : null;
-            const monthly = q?.perInstallment ?? monthlyPayment(l);
-            const months = q?.terms ?? l.durationMonths;
+            // The owner's own plans for this phone (Dec 2026): the lowest monthly amount.
+            const plans = plansOf(l, config?.partnerName);
+            const h = headlineManual(plans);
+            const monthly = h?.monthly ?? 0;
+            const months = h?.months ?? l.durationMonths;
+            const companies = new Set(plans.map((p) => p.partner)).size;
             return (
               <Reveal key={l.id} delay={Math.min(i, 5) * 0.05}>
                 <li className="flex h-full flex-col overflow-hidden rounded-[1.5rem] bg-card ring-1 ring-white/10">
@@ -80,9 +83,9 @@ export function InstallmentPhones({ listings, brands = [], heading = true, showC
                     </div>
                   </div>
                   <div className="mt-auto grid grid-cols-2 gap-px bg-white/8 text-sm">
-                    <Fact k="Monthly" v={`${pkr(monthly)}`} strong />
-                    <Fact k="Down payment" v={pkr(q?.downPayment ?? l.downPayment)} />
-                    <Fact k="Plan" v={`${months} monthly payments`} />
+                    <Fact k="Monthly from" v={`${pkr(monthly)}`} strong />
+                    <Fact k="Down payment" v={pkr(h?.down ?? l.downPayment)} />
+                    <Fact k="Plan" v={`${months} monthly payments${plans.length > 1 ? ` · ${plans.length} plans${companies > 1 ? `, ${companies} companies` : ""}` : ""}`} />
                     <Fact k="Cash price" v={pkr(l.regularPrice)} />
                   </div>
                   <Link href={`/installments?plan=${l.id}#calculator`} className="flex items-center justify-center gap-2 border-t border-white/10 px-4 py-3 text-sm font-semibold text-gold transition hover:bg-gold/10">

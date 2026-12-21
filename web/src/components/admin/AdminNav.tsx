@@ -19,6 +19,7 @@ export function AdminNav({ role, name, counts, logout }: { role: string; name: s
       items: [
         { href: "/admin", label: "Dashboard", icon: "sparkle" },
         { href: "/admin/pos", label: "POS / Sell", icon: "card" },
+        { href: "/admin/pos/returns", label: "Return product", icon: "rotate" },
         { href: "/admin/installments/sales/new", label: "Installment sale", icon: "id-card", match: "/admin/installments", badge: counts.installments },
         { href: "/admin/used-phones/new", label: "Buy a used phone", icon: "cash", match: "/admin/used-phones" },
         { href: "/admin/cards", label: "Rewards cards", icon: "id-card" },
@@ -66,7 +67,10 @@ export function AdminNav({ role, name, counts, logout }: { role: string; name: s
             <p className="mb-2 px-3 font-mono text-[0.6rem] uppercase tracking-[0.22em] text-white/35">{g.title}</p>
             <ul className="space-y-0.5">
               {items.map((i) => {
-                const active = i.href === "/admin" ? pathname === "/admin" : pathname.startsWith(i.match ?? i.href);
+                // The most specific menu item wins (e.g. Return product, not POS / Sell, on /admin/pos/returns).
+                const hits = (it: Item) => (it.href === "/admin" ? pathname === "/admin" : pathname.startsWith(it.match ?? it.href));
+                const best = groups.flatMap((g2) => g2.items).filter(hits).sort((a, b) => (b.match ?? b.href).length - (a.match ?? a.href).length)[0];
+                const active = best === i;
                 return (
                   <li key={i.href}>
                     <Link

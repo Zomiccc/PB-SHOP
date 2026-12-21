@@ -11,6 +11,16 @@ export function parseJson<T>(value: string | null | undefined, fallback: T): T {
   }
 }
 
+/** "Label: value" lines → a spec sheet (blank or label-less lines are skipped). */
+export function specsFrom(text: string) {
+  const specs: Record<string, string> = {};
+  for (const line of text.split("\n")) {
+    const i = line.indexOf(":");
+    if (i > 0 && line.slice(i + 1).trim()) specs[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+  }
+  return specs;
+}
+
 /** "% off" for an offer (old price → new price), rounded; 0 when there's no real offer. */
 export function percentOff(price: number, was: number | null | undefined) {
   return was && was > price ? Math.round((1 - price / was) * 100) : 0;

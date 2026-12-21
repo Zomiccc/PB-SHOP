@@ -37,6 +37,8 @@ export async function saveSettingAction(_: FormState, f: FormData): Promise<Form
       // Structured values (e.g. per-company installment policies) have their own form: keep them as they are.
       if (def !== null && typeof def === "object") next[k] = (before as Record<string, unknown>)[k];
       else if (typeof def === "boolean") next[k] = bool(f, k);
+      // A setting no longer on the form (e.g. installment markup / lowest price, Dec 2026) keeps its saved value.
+      else if (!f.has(k)) next[k] = (before as Record<string, unknown>)[k] ?? def;
       else if (typeof def === "number") {
         // Decimals allowed (e.g. 2.5% fees), kept to 2 places.
         const n = Number(str(f, k).replace(/,/g, ""));

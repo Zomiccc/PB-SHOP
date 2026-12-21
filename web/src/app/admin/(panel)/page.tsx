@@ -23,7 +23,7 @@ export default async function Dashboard(props: PageProps<"/admin">) {
     db.variant.findMany({ where: { active: true, product: { active: true } }, include: { product: true }, orderBy: { stockQty: "asc" } }),
     db.order.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
     db.repairRequest.findMany({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] } }, orderBy: { createdAt: "asc" }, take: 8 }),
-    db.order.findMany({ where: paidSince(since14), select: { total: true, createdAt: true, channel: true, payments: { select: { verifiedAt: true } } } }),
+    db.order.findMany({ where: paidSince(since14), select: { total: true, refundedTotal: true, createdAt: true, channel: true, payments: { select: { verifiedAt: true } } } }),
     // Completed repairs are sales too (follow-up, 25 Nov): what the customer paid, less any PB Rewards discount.
     db.repairRequest.findMany({ where: { status: "COMPLETED", completedAt: { gte: since14 } }, select: { finalPrice: true, quote: true, partsCost: true, rewardDiscount: true, completedAt: true } }),
     db.installmentSale.findMany({ where: { createdAt: { gte: start }, status: { not: "CANCELLED" } }, select: { totalPrice: true, phoneValue: true } }),
@@ -35,7 +35,7 @@ export default async function Dashboard(props: PageProps<"/admin">) {
   const todaysOrders = todayOrders.filter((o) => paidAt(o) >= start);
   const repairCharge = (r: (typeof repairs14)[number]) => Math.max(0, (r.finalPrice ?? r.quote ?? 0) - (r.rewardDiscount ?? 0));
   const repairsToday = repairs14.filter((r) => r.completedAt! >= start);
-  const shopToday = todaysOrders.reduce((s, o) => s + o.total, 0);
+  const shopToday = todaysOrders.reduce((s, o) => s + o.total - o.refundedTotal, 0);
   const repairToday = repairsToday.reduce((s, r) => s + repairCharge(r), 0);
   const repairProfitToday = repairsToday.reduce((s, r) => s + repairCharge(r) - (r.partsCost ?? 0), 0);
   const installmentToday = installmentsToday.reduce((s, i) => s + (i.phoneValue ?? i.totalPrice), 0);
@@ -43,7 +43,7 @@ export default async function Dashboard(props: PageProps<"/admin">) {
   const series = Array.from({ length: 14 }, (_, i) => {
     const d = new Date(since14.getTime() + i * 86400_000);
     const key = d.toDateString();
-    const orders = paid14.filter((o) => paidAt(o).toDateString() === key).reduce((s, o) => s + o.total, 0);
+    const orders = paid14.filter((o) => paidAt(o).toDateString() === key).reduce((s, o) => s + o.total - o.refundedTotal, 0);
     const repairs = repairs14.filter((r) => r.completedAt!.toDateString() === key).reduce((s, r) => s + repairCharge(r), 0);
     return { label: d.toLocaleDateString("en-PK", { day: "numeric", month: "short" }), value: orders + repairs };
   });

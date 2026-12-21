@@ -4,6 +4,8 @@ import { ProductDetail } from "@/components/product/ProductDetail";
 import { ProductCard } from "@/components/product/ProductCard";
 import { getProductBySlug, getRelated, toCatalogItems } from "@/lib/catalog";
 import { getSetting } from "@/lib/settings";
+import { db } from "@/lib/db";
+import { headlineManual, plansOf } from "@/lib/installment-plans";
 import { approvedReviews, reviewStats } from "@/lib/reviews";
 import { ReviewCard, ReviewForm, Stars } from "@/components/reviews/Reviews";
 
@@ -26,7 +28,17 @@ export default async function ProductPage(props: PageProps<"/product/[slug]">) {
   const { v } = await props.searchParams;
   const product = await getProductBySlug(slug);
   if (!product) notFound();
-  const [related, passport, financing, reviews, stats] = await Promise.all([getRelated(product), getSetting("passport"), getSetting("installmentCalc"), approvedReviews({ productId: product.id, take: 12 }), reviewStats(product.id)]);
+  const [related, passport, financing, reviews, stats, listing] = await Promise.all([
+    getRelated(product),
+    getSetting("passport"),
+    getSetting("installmentCalc"),
+    approvedReviews({ productId: product.id, take: 12 }),
+    reviewStats(product.id),
+    // This phone's own installment plans, if the owner listed it (Dec 2026 — typed by hand, no formulas).
+    product.condition === "NEW" ? db.installmentListing.findFirst({ where: { active: true, OR: [{ productId: product.id }, { model: { startsWith: product.name } }] }, orderBy: { sortOrder: "asc" } }) : null,
+  ]);
+  const own = listing ? headlineManual(plansOf(listing, financing.partnerName)) : null;
+  const installment = listing && own ? { id: listing.id, monthly: own.monthly } : null;
 
   // Structured data for search engines (§10 SEO-friendly structure).
   const jsonLd = {
@@ -50,7 +62,7 @@ export default async function ProductPage(props: PageProps<"/product/[slug]">) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\u003c") }} />
-      <ProductDetail product={product} pointsRules={{ rupeesPerPoint: passport.rupeesPerPoint, phoneTiers: passport.phoneTiers }} financing={financing} initialVariantId={typeof v === "string" ? v : undefined} />
+      <ProductDetail product={product} pointsRules={{ rupeesPerPoint: passport.rupeesPerPoint, phoneTiers: passport.phoneTiers }} financing={financing} installment={installment} initialVariantId={typeof v === "string" ? v : undefined} />
       <section id="reviews" className="border-t border-white/5 py-16">
         <div className="container-pb grid gap-10 lg:grid-cols-[1fr_1.3fr]">
           <div>

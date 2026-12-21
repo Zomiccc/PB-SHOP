@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { clearCustomerSession, setCustomerSession } from "@/lib/auth";
 import { nextRewardsId } from "@/lib/rewards-id";
 import { PassportError, findReferrer, joinPassport, parseBirthday } from "@/lib/passport";
+import { ResetError, canSendCodes, completeReset, requestReset } from "@/lib/password-reset";
 
 const norm = normalizePhone; // +92 / 92 / 0 forms are the same number — one account per phone
 
@@ -23,7 +24,9 @@ const Register = z.object({
   proof: z.string().trim().optional(), // order number or repair ref, required to claim an existing guest profile
 });
 const Login = z.object({ action: z.literal("login"), phone: z.string().trim().min(5), password: z.string().min(1) });
-const Body = z.discriminatedUnion("action", [Register, Login, z.object({ action: z.literal("logout") })]);
+const Forgot = z.object({ action: z.literal("forgot"), phone: z.string().trim().refine(isPkMobile, "Enter your mobile number, e.g. 0300 1234567") });
+const Reset = z.object({ action: z.literal("reset"), phone: z.string().trim().refine(isPkMobile, "Enter your mobile number"), code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code"), password: z.string().min(8, "Use at least 8 characters").max(100) });
+const Body = z.discriminatedUnion("action", [Register, Login, Forgot, Reset, z.object({ action: z.literal("logout") })]);
 
 /**
  * Customer accounts (§10 secure accounts). Passwords are bcrypt-hashed.
@@ -45,6 +48,23 @@ export async function POST(req: Request) {
 
   if (!rateLimit(`account:${d.action}:${ipFrom(req)}`, 10, 15 * 60_000).ok) {
     return NextResponse.json({ error: "Too many attempts — please wait 15 minutes." }, { status: 429 });
+  }
+
+  // Forgot password (Dec 2026): code by WhatsApp / SMS / email, or from staff at the counter.
+  if (d.action === "forgot") {
+    if (!rateLimit(`account:forgot:${norm(d.phone)}`, 3, 60 * 60_000).ok) return NextResponse.json({ error: "Too many codes for this number — try again in an hour, or ask us in store." }, { status: 429 });
+    await requestReset(norm(d.phone));
+    return NextResponse.json({ ok: true, autoSend: canSendCodes() });
+  }
+  if (d.action === "reset") {
+    try {
+      const id = await completeReset(norm(d.phone), d.code, d.password);
+      await setCustomerSession(id);
+      return NextResponse.json({ ok: true });
+    } catch (e) {
+      if (e instanceof ResetError) return NextResponse.json({ error: e.message, fields: { code: [e.message] } }, { status: 400 });
+      throw e;
+    }
   }
 
   if (d.action === "login") {

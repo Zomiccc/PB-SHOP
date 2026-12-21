@@ -53,6 +53,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
       <div className="flex flex-wrap gap-5 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="featured" defaultChecked={product?.featured} className="h-4 w-4" /> Featured on home page</label>
         <label className="flex items-center gap-2"><input type="checkbox" name="loyaltyEligible" defaultChecked={product?.loyaltyEligible ?? true} className="h-4 w-4" /> Earns PB Points</label>
+        <label className="flex items-center gap-2"><input type="checkbox" name="posOnly" defaultChecked={product?.posOnly} className="h-4 w-4" /> <b>POS only — hide from website</b></label>
       </div>
       <details className="rounded-xl bg-cream p-4">
         <summary className="cursor-pointer text-sm font-semibold">SEO &amp; Sketchfab</summary>

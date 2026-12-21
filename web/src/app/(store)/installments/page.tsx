@@ -8,7 +8,7 @@ import { brandsWithListings, isApplePhone, brandSlugFor } from "@/lib/brands";
 import { Icon } from "@/components/ui/Icon";
 import { IdPrivacyNotice } from "@/components/IdPrivacyNotice";
 import { listProducts } from "@/lib/catalog";
-import { activeListings } from "@/lib/installments";
+import { activeListings, plansOf } from "@/lib/installments";
 import { getSetting } from "@/lib/settings";
 import { InstallmentRequestForm } from "@/components/InstallmentRequestForm";
 import { bookableDates } from "@/lib/appointments";
@@ -37,7 +37,7 @@ export default async function InstallmentsPage(props: PageProps<"/installments">
     .sort((a, b) => b.price - a.price);
   const plan = typeof sp.plan === "string" ? sp.plan : undefined;
   const brand = typeof sp.brand === "string" ? sp.brand : undefined;
-  const pickerListings = listings.map((l) => ({ id: l.id, brand: l.brand, model: l.model, modelNo: l.modelNo, colors: l.colors, imageUrl: l.imageUrl, regularPrice: l.regularPrice, installmentTotal: l.installmentTotal, downPayment: l.downPayment, durationMonths: l.durationMonths, interestPercent: l.interestPercent, planLabel: l.planLabel, availability: l.availability }));
+  const pickerListings = listings.map((l) => ({ id: l.id, brand: l.brand, model: l.model, modelNo: l.modelNo, colors: l.colors, imageUrl: l.imageUrl, regularPrice: l.regularPrice, installmentTotal: l.installmentTotal, downPayment: l.downPayment, durationMonths: l.durationMonths, interestPercent: l.interestPercent, planLabel: l.planLabel, availability: l.availability, plans: plansOf(l, config.partnerName) }));
   const price = typeof sp.price === "string" && Number(sp.price) > 0 ? Math.round(Number(sp.price)) : undefined;
 
   return (

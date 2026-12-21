@@ -54,15 +54,17 @@ async function email(to: string, subject: string, text: string) {
   return res.ok;
 }
 
-/** Fire-and-forget: never throws, never blocks the business action that triggered it. */
-export async function notify(msg: Message) {
+/** Fire-and-forget: never throws, never blocks the business action that triggered it. Resolves to whether any channel delivered it. */
+export async function notify(msg: Message): Promise<boolean> {
   try {
     let sent = false;
     if (msg.to.phone) sent = (await whatsapp(msg.to.phone, msg.text).catch(() => false)) || (await sms(msg.to.phone, msg.text).catch(() => false));
     if (msg.to.email) sent = (await email(msg.to.email, msg.subject, msg.text).catch(() => false)) || sent;
     if (!sent && process.env.NODE_ENV !== "test") console.info(`[notify:log-only] ${msg.subject} → ${msg.to.phone ?? msg.to.email}: ${msg.text}`);
+    return sent;
   } catch (e) {
     console.error("[notify] failed", e);
+    return false;
   }
 }
 

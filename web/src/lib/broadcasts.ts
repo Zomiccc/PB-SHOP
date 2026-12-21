@@ -11,12 +11,14 @@ export async function activeBroadcast(now = new Date()) {
 }
 
 export type BroadcastMedia = { url: string; type: "IMAGE" | "VIDEO" };
-export type LiveBroadcast = { id: string; title?: string | null; message: string; ctaLabel: string | null; ctaHref: string | null; media: BroadcastMedia[] };
+export type Orientation = "LANDSCAPE" | "PORTRAIT";
+export type LiveBroadcast = { id: string; title?: string | null; message: string; ctaLabel: string | null; ctaHref: string | null; media: BroadcastMedia[]; orientation?: Orientation };
+export const asOrientation = (v: unknown): Orientation => (v === "PORTRAIT" ? "PORTRAIT" : "LANDSCAPE");
 
 /** Every broadcast showing right now, newest first, with its pictures / videos (v6 §1 — shown beneath Shop Phones). */
 export async function activeBroadcasts(now = new Date()): Promise<LiveBroadcast[]> {
-  const rows = await db.broadcast.findMany({ where: live(now), orderBy: [{ startsAt: "desc" }, { updatedAt: "desc" }], take: 10, select: { id: true, title: true, message: true, ctaLabel: true, ctaHref: true, media: true } });
-  return rows.map((b) => ({ ...b, ctaHref: safeHref(b.ctaHref), media: parseMedia(b.media) }));
+  const rows = await db.broadcast.findMany({ where: live(now), orderBy: [{ startsAt: "desc" }, { updatedAt: "desc" }], take: 10, select: { id: true, title: true, message: true, ctaLabel: true, ctaHref: true, media: true, orientation: true } });
+  return rows.map((b) => ({ ...b, ctaHref: safeHref(b.ctaHref), media: parseMedia(b.media), orientation: asOrientation(b.orientation) }));
 }
 
 /** Broadcast media JSON → only our own uploaded files (database media, local uploads or the storage bucket). */
