@@ -27,7 +27,7 @@ export async function saveSettingAction(_: FormState, f: FormData): Promise<Form
     if (!(key in SETTING_DEFAULTS)) throw new Error("Unknown setting");
     const before = await getSetting(key);
     // Follow-up (25 Nov): no separate "Min. down payment" box — the lowest down-payment choice is the minimum.
-    if (key === "installmentCalc") {
+    if (key === "installmentCalc" && f.has("downPaymentOptions")) {
       const low = lowestChoice(str(f, "downPaymentOptions"));
       if (low == null) throw new Error("Enter the down-payment choices, e.g. 20,30,40");
       f.set("minDownPaymentPercent", String(low));

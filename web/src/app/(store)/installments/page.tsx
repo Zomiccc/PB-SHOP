@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
 import { T } from "@/components/site/Editable";
-import { FinanceCalculator } from "@/components/FinanceCalculator";
 import { InstallmentPicker } from "@/components/InstallmentPicker";
-import { brandsWithListings, isApplePhone, brandSlugFor } from "@/lib/brands";
+import { brandsWithListings, isApplePhone } from "@/lib/brands";
 import { Icon } from "@/components/ui/Icon";
 import { IdPrivacyNotice } from "@/components/IdPrivacyNotice";
 import { listProducts } from "@/lib/catalog";
@@ -29,16 +28,9 @@ export default async function InstallmentsPage(props: PageProps<"/installments">
   const dates = appts.enabled ? bookableDates(appts) : [];
   const phoneNames = [...new Set([...listings.map((l) => l.model), ...phones.filter((p) => p.totalStock > 0 && p.condition === "NEW" && !isApplePhone(`${p.brand} ${p.name}`)).map((p) => p.name)])];
 
-  // Any-price calculator: in-stock shop phones (the brand picker covers the installment phones).
-  const shopOptions = phones
-    .filter((p) => p.totalStock > 0 && !isApplePhone(`${p.brand} ${p.name}`)) // no installments on iPhone
-    .filter((p) => p.condition !== "USED") // used phones aren't sold on installments (Nov 2026)
-    .map((p) => ({ slug: p.slug, name: p.name, price: p.fromPrice, brand: brandSlugFor(p.brand, p.name) }))
-    .sort((a, b) => b.price - a.price);
   const plan = typeof sp.plan === "string" ? sp.plan : undefined;
   const brand = typeof sp.brand === "string" ? sp.brand : undefined;
   const pickerListings = listings.map((l) => ({ id: l.id, brand: l.brand, model: l.model, modelNo: l.modelNo, colors: l.colors, imageUrl: l.imageUrl, regularPrice: l.regularPrice, installmentTotal: l.installmentTotal, downPayment: l.downPayment, durationMonths: l.durationMonths, interestPercent: l.interestPercent, planLabel: l.planLabel, availability: l.availability, plans: plansOf(l, config.partnerName) }));
-  const price = typeof sp.price === "string" && Number(sp.price) > 0 ? Math.round(Number(sp.price)) : undefined;
 
   return (
     <>
@@ -47,7 +39,6 @@ export default async function InstallmentsPage(props: PageProps<"/installments">
       <nav aria-label="On this page" className="container-pb -mt-4 mb-8 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
         {[
           { href: "#step-brand", label: "Choose brand & model" },
-          { href: "#any-price", label: "Calculate any price" },
           { href: "#book", label: "Book an appointment" },
           { href: "#how", label: "How it works" },
           { href: "#id-documents", label: "Your ID is safe" },
@@ -66,25 +57,7 @@ export default async function InstallmentsPage(props: PageProps<"/installments">
         </div>
       </section>
 
-      {config.enabled && (
-        <section id="any-price" className="scroll-mt-24 pb-16">
-          <div className="container-pb">
-            <details className="group rounded-[var(--radius-card)] bg-card ring-1 ring-white/10" open={!!price}>
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
-                <span>
-                  <span className="block font-semibold"><T k="page.installments.any" d="Calculate any other phone or price" /></span>
-                  <span className="text-sm text-muted"><T k="page.installments.any.text" d="Any phone in our shop, or type a price." /></span>
-                </span>
-                <Icon name="arrow-right" className="h-4 w-4 transition group-open:rotate-90" />
-              </summary>
-              <div className="p-2 pt-0 md:p-4 md:pt-0">
-                <FinanceCalculator key={price ?? "any"} config={config} phones={shopOptions} initialPrice={price} bookable />
-              </div>
-            </details>
-          </div>
-        </section>
-      )}
-
+      {/* Dec 2026: no "any price" formula calculator — every plan is typed by hand per phone and company (Admin → Installments). */}
       {config.enabled && appts.enabled && (
         <section id="book" className="scroll-mt-24 pb-20">
           <div className="container-pb">

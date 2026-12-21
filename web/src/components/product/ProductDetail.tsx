@@ -11,8 +11,7 @@ import { cn, percentOff, pkr } from "@/lib/format";
 import { useCart } from "@/store/cart";
 import { useRouter } from "next/navigation";
 import { ProductArt } from "./ProductArt";
-import { configFor, lowestInstallment, type FinancingConfig } from "@/lib/finance";
-import { brandSlugFor } from "@/lib/brands";
+import type { FinancingConfig } from "@/lib/finance";
 import { Icon } from "../ui/Icon";
 
 const ProductViewer = dynamic(() => import("../three/ProductViewer"), {
@@ -384,11 +383,12 @@ export function ProductDetail({ product, pointsRules, financing, installment, in
 
         {/* Used phones are not sold on installments (Nov 2026). */}
         {isPhone && !used && (() => {
-          const low = installment ? { perInstallment: installment.monthly } : lowestInstallment(price, configFor(financing, brandSlugFor(product.brand, product.name)));
-          if (!low || !financing.enabled) return null;
+          // Only the phone's own hand-typed plans (Dec 2026) — no formula estimate for phones without a listing.
+          if (!installment || !financing.enabled) return null;
+          const low = { perInstallment: installment.monthly };
           return (
             <Link
-              href={installment ? `/installments?plan=${installment.id}#calculator` : `/installments?price=${price}&name=${encodeURIComponent(`${product.name}${variant.storage ? ` ${variant.storage}` : ""}`)}#any-price`}
+              href={`/installments?plan=${installment.id}#calculator`}
               className="group mt-6 flex items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-[var(--shadow-card)] ring-1 ring-gold/25 transition hover:ring-gold/60"
             >
               <span>

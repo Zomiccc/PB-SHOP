@@ -27,37 +27,16 @@ export default async function SettingsPage() {
     <>
       <PageTitle title="Settings & rules" sub="Only the owner can change these. Every change is recorded in the audit log." />
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Installment calculator" className="xl:col-span-2">
+        <Panel title="Installments" className="xl:col-span-2">
           <p className="mb-4 text-sm text-muted">
-            Shown on <a href="/installments" target="_blank" className="text-blue underline">/installments</a> and on every phone page. Each phone&apos;s own plans (down payment, months and monthly amount for every finance company) are entered by hand in <a href="/admin/installments" className="text-blue underline">Admin → Installments</a>; the settings here are only for the general “any price” calculator.
+            Each phone&apos;s plans — finance company, down payment, months and monthly amount — are typed by hand in{" "}
+            <a href="/admin/installments" className="text-blue underline">Admin → Installments</a>. The website shows exactly those amounts; nothing is worked out by a formula.
           </p>
-          <ActionForm action={saveSettingAction} className="space-y-4">
+          <ActionForm action={saveSettingAction} className="flex flex-wrap items-end gap-4">
             <input type="hidden" name="key" value="installmentCalc" />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Company name" hint="The financing company"><input name="partnerName" defaultValue={financing.partnerName} className="field" /></Field>
-              <Field label="Down-payment choices %" hint="Comma-separated, e.g. 20,30,40 — the lowest is the minimum"><input name="downPaymentOptions" defaultValue={financing.downPaymentOptions} className="field" /></Field>
-              <Field label="Plans (number of terms)" hint="Comma-separated, e.g. 3,6,9"><input name="termOptions" defaultValue={financing.termOptions} className="field" /></Field>
-            </div>
-            {/* Follow-up (25 Nov): the rarely used settings, closed by default. */}
-            <details className="rounded-xl bg-white/5 px-4 py-3">
-              <summary className="cursor-pointer text-sm font-semibold text-muted">Advanced (repayment period, service fee, risk fee, guarantee deposit)</summary>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Repayment period">
-                  <select name="period" defaultValue={financing.period} className="field">
-                    <option value="MONTHLY">Monthly</option>
-                    <option value="WEEKLY">Weekly</option>
-                  </select>
-                </Field>
-                <Field label="Service fee %" hint="One-time, on financed amount"><input name="serviceFeePercent" type="number" step="0.01" min={0} defaultValue={financing.serviceFeePercent} className="field" /></Field>
-                <Field label="Risk management fee %" hint="One-time, on financed amount"><input name="riskFeePercent" type="number" step="0.01" min={0} defaultValue={financing.riskFeePercent} className="field" /></Field>
-                <Field label="Guarantee deposit (Rs)" hint="Fixed, paid upfront"><input name="guaranteeDeposit" type="number" min={0} defaultValue={financing.guaranteeDeposit} className="field" /></Field>
-              </div>
-            </details>
-            <Field label="Disclaimer shown under the calculator"><textarea name="disclaimer" rows={2} defaultValue={financing.disclaimer} className="field" /></Field>
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={financing.enabled} className="h-4 w-4" /> Show installments on the website</label>
-              <Submit>Save calculator</Submit>
-            </div>
+            <Field label="Main finance company" hint="Suggested first when you add a plan" className="min-w-64 flex-1"><input name="partnerName" defaultValue={financing.partnerName} className="field" /></Field>
+            <label className="flex items-center gap-2 pb-3 text-sm"><input type="checkbox" name="enabled" defaultChecked={financing.enabled} className="h-4 w-4" /> Show installments on the website</label>
+            <Submit>Save</Submit>
           </ActionForm>
         </Panel>
 

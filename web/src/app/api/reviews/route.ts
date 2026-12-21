@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const parsed = Review.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Please check the highlighted fields", fields: z.flattenError(parsed.error).fieldErrors }, { status: 422 });
   const d = parsed.data;
-  if (d.productId && !(await db.product.findFirst({ where: { id: d.productId, active: true } }))) {
+  if (d.productId && !(await db.product.findFirst({ where: { id: d.productId, active: true, posOnly: false } }))) {
     return NextResponse.json({ error: "Product not found" }, { status: 404 });
   }
   const phone = d.phone ? normalizePhone(d.phone) : null;

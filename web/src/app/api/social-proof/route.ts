@@ -10,7 +10,8 @@ export async function GET() {
 
   const since = new Date(Date.now() - cfg.lookbackDays * 86400_000);
   const orders = await db.order.findMany({
-    where: { paymentStatus: "PAID", createdAt: { gte: since }, socialProofLabel: { not: null } },
+    // Bills with a POS-only item (Dec 2026) aren't advertised on the website.
+    where: { paymentStatus: "PAID", fulfilmentStatus: { not: "RETURNED" }, createdAt: { gte: since }, socialProofLabel: { not: null }, NOT: { items: { some: { variant: { product: { posOnly: true } } } } } },
     orderBy: { createdAt: "desc" },
     take: cfg.maxItems,
     include: { items: { take: 1, orderBy: { unitPrice: "desc" } } },
