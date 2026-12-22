@@ -34,7 +34,7 @@ export default async function LoginPage() {
               <p className="mt-2 text-xs text-muted">Owner sees everything incl. audit log &amp; settings; Employee sees the normal staff view.</p>
             </div>
           )}
-          <label className="block"><span className="label">Email</span><input name="email" type="email" autoComplete="username" required className="field" /></label>
+          <label className="block"><span className="label">Username or email</span><input name="email" type="text" autoCapitalize="none" autoComplete="username" required className="field" /></label>
           <label className="block"><span className="label">Password</span><input name="password" type="password" autoComplete="current-password" required className="field" /></label>
           <Submit variant="red" className="w-full">Sign in</Submit>
         </ActionForm>

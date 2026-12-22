@@ -31,8 +31,8 @@ export default async function SecurityPage() {
       )}
       <Panel title={demo ? "Set up admin password" : "Change sign-in email or password"} className="max-w-2xl">
         <ActionForm action={setupAdminPasswordAction} className="space-y-4">
-          <Field label="Sign-in email">
-            <input name="email" type="email" autoComplete="username" required defaultValue={me.email} className="field" />
+          <Field label="Username or email">
+            <input name="email" type="text" autoCapitalize="none" autoComplete="username" required defaultValue={me.email} className="field" />
           </Field>
           {!demo && (
             <Field label="Current password">
@@ -40,11 +40,11 @@ export default async function SecurityPage() {
             </Field>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="New password" hint="At least 10 characters, with letters and a number">
-              <input name="next" type="password" autoComplete="new-password" required minLength={10} className="field" />
+            <Field label="New password" hint="At least 8 characters">
+              <input name="next" type="password" autoComplete="new-password" required minLength={8} className="field" />
             </Field>
             <Field label="Confirm new password">
-              <input name="confirm" type="password" autoComplete="new-password" required minLength={10} className="field" />
+              <input name="confirm" type="password" autoComplete="new-password" required minLength={8} className="field" />
             </Field>
           </div>
           <Submit variant="red">{demo ? "Save password & turn off demo mode" : "Save"}</Submit>

@@ -25,7 +25,7 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
   const valid = staff?.active ? await bcrypt.compare(password, staff.passwordHash) : false;
   if (!staff || !valid) {
     if (staff) await db.staffLoginEvent.create({ data: { staffId: staff.id, type: "LOGIN_FAILED", ip, userAgent: ua } });
-    return { error: "Incorrect email or password" };
+    return { error: "Incorrect username or password" };
   }
 
   await db.$transaction([
@@ -73,14 +73,14 @@ export async function setupAdminPasswordAction(_: FormState, form: FormData): Pr
   const current = String(form.get("current") ?? "");
   const next = String(form.get("next") ?? "");
   const confirm = String(form.get("confirm") ?? "");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address" };
-  if (next.length < 10) return { error: "Password must be at least 10 characters" };
-  if (!/[A-Za-z]/.test(next) || !/\d/.test(next)) return { error: "Use letters and at least one number" };
+  // A plain username (e.g. "admin") or an email address.
+  if (!/^[a-z0-9._-]{3,32}$/.test(email) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a username (letters, numbers, . _ -) or an email address" };
+  if (next.length < 8) return { error: "Password must be at least 8 characters" };
   if (next !== confirm) return { error: "Passwords don't match" };
   const row = await db.staff.findUniqueOrThrow({ where: { id: staff.id } });
   if (!(await isDemoMode()) && !(await bcrypt.compare(current, row.passwordHash))) return { error: "Current password is incorrect" };
   const taken = await db.staff.findUnique({ where: { email } });
-  if (taken && taken.id !== staff.id) return { error: "Another staff account already uses that email" };
+  if (taken && taken.id !== staff.id) return { error: "Another staff account already uses that username or email" };
   await db.$transaction([
     db.staff.update({ where: { id: staff.id }, data: { email, passwordHash: await bcrypt.hash(next, 10), mustChangePassword: false } }),
     db.setting.upsert({ where: { key: ADMIN_SECURITY_KEY }, create: { key: ADMIN_SECURITY_KEY, value: JSON.stringify({ passwordSetAt: new Date().toISOString(), by: staff.id }) }, update: { value: JSON.stringify({ passwordSetAt: new Date().toISOString(), by: staff.id }) } }),
