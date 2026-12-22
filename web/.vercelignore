@@ -1,0 +1,14 @@
+# Keep local-only files out of Vercel uploads (same as .gitignore)
+node_modules
+.next
+out
+build
+coverage
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+prisma/*.db*
+public/uploads
+backups
+*.tmp.ts
