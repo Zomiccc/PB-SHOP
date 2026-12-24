@@ -3,7 +3,6 @@ import Link from "next/link";
 import { HeroStory } from "@/components/home/HeroStory";
 import { FlipPassportCard } from "@/components/home/FlipPassportCard";
 import { ProductArt } from "@/components/product/ProductArt";
-import { AccessoriesIcon, InstallmentsIcon, NewPhoneIcon, RepairIcon, TabletIcon, UsedPhoneIcon } from "@/components/home/CategoryIcons";
 import { Reveal } from "@/components/ui/Reveal";
 import { Icon } from "@/components/ui/Icon";
 import { ReviewCard, ReviewForm, Stars } from "@/components/reviews/Reviews";
@@ -58,24 +57,49 @@ export default async function HomePage() {
       )}
       <Zone k="home.afterHero" />
 
-      {/* Category entry points */}
+      {/* Category entry points — client artwork (Signature edition): two wide 5:2 banners with the heading and button
+          on the left, then square category pictures with the label below. The owner can still replace any picture. */}
       <section className="relative z-10 pb-6 pt-6 md:pt-14">
-        <div className="container-pb grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4 xl:grid-cols-7">
+        <div className="container-pb grid gap-3 md:grid-cols-2 md:gap-4">
           {[
-            { id: "repair", href: "/repair", title: "Phone repairs", sub: "Screen, battery, software & more.", art: <RepairIcon className="h-full w-full" />, glow: "rgba(0,119,217,.45)" },
-            { id: "newPhones", href: "/new-phones", title: "New phones", sub: "Latest models, official warranty.", art: <NewPhoneIcon className="h-full w-full" />, glow: "rgba(215,25,32,.4)" },
-            { id: "usedPhones", href: "/used-phones", title: "Used phones", sub: "Lab-checked, one clear grade.", art: <UsedPhoneIcon className="h-full w-full" />, glow: "rgba(217,166,46,.4)" },
-            { id: "tablets", href: "/tablets", title: "Tablets", sub: "New & used iPad, Galaxy Tab.", art: <TabletIcon className="h-full w-full" />, glow: "rgba(0,119,217,.4)" },
-            { id: "accessories", href: "/accessories", title: "Accessories", sub: "Cases, chargers & essentials.", art: <AccessoriesIcon className="h-full w-full" />, glow: "rgba(217,166,46,.4)" },
-            { id: "installments", href: "#installments", title: "Installments", sub: "Easy plans · pay in store.", art: <InstallmentsIcon className="h-full w-full" />, glow: "rgba(215,25,32,.35)" },
-            // Custom Skins (v6 §3): opens the brand → model → preview page.
-            { id: "customSkins", href: "/custom-skins", title: "Custom Skins", sub: "Try designs on your exact phone — or upload your own.", art: <SkinTileArt />, glow: "rgba(217,166,46,.45)", wide: true },
+            { id: "newPhones", href: "/new-phones", title: "New phones", sub: "Latest models, official warranty.", cta: "Shop new phones", img: "/brand/home/new-phones.webp" },
+            { id: "installments", href: "#installments", title: "Installments", sub: "Easy plans · pay in store.", cta: "See plans", img: "/brand/home/installments.webp" },
           ].map((c, i) => (
-            <Reveal key={c.href} delay={i * 0.05} className={"wide" in c ? "col-span-2 xl:col-span-1" : undefined}>
+            <Reveal key={c.id} delay={i * 0.05}>
+              <Link href={c.href} className="group relative block aspect-[5/2] overflow-hidden rounded-2xl bg-black ring-1 ring-gold/25 transition hover:ring-gold/70">
+                <EditableMedia
+                  k={`home.banner.${c.id}.media`}
+                  fallback={<Image src={c.img} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover object-right transition-transform duration-700 group-hover:scale-[1.03]" />}
+                  className="absolute inset-0"
+                  mediaClassName="h-full w-full object-cover"
+                />
+                <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/80 via-black/35 to-transparent" />
+                <div className="absolute inset-y-0 left-0 flex w-[58%] flex-col justify-center gap-1.5 p-4 sm:p-6 md:gap-2 lg:p-8">
+                  <h2 className="display text-xl leading-tight sm:text-2xl lg:text-3xl"><T k={`home.tile.${c.id}.title`} d={c.title} /></h2>
+                  <p className="hidden text-sm leading-snug text-white/75 sm:block"><T k={`home.tile.${c.id}.text`} d={c.sub} /></p>
+                  <span className="btn btn-gold mt-1 w-fit px-3 py-1.5 text-xs sm:mt-2 sm:px-4 sm:py-2 sm:text-sm">{c.cta} <Icon name="arrow-right" className="h-3.5 w-3.5" /></span>
+                </div>
+              </Link>
+            </Reveal>
+          ))}
+        </div>
+
+        <div className="container-pb mt-3 grid grid-cols-2 gap-3 md:mt-4 md:grid-cols-4 md:gap-4 xl:grid-cols-5">
+          {[
+            { id: "repair", href: "/repair", title: "Phone repairs", sub: "Screen, battery, software & more.", img: "/brand/home/repair.webp" },
+            { id: "usedPhones", href: "/used-phones", title: "Used phones", sub: "Lab-checked, one clear grade.", img: "/brand/home/used-phones.webp" },
+            { id: "tablets", href: "/tablets", title: "Tablets", sub: "New & used iPad, Galaxy Tab.", img: "/brand/home/tablets.webp" },
+            { id: "accessories", href: "/accessories", title: "Accessories", sub: "Cases, chargers & essentials.", img: "/brand/home/accessories.webp" },
+          ].map((c, i) => (
+            <Reveal key={c.id} delay={i * 0.05}>
               <Link href={c.href} className="group flex h-full flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-gold/25 transition hover:ring-gold/70">
-                <div className="relative aspect-[4/3.2] overflow-hidden bg-gradient-to-b from-[#0d1016] to-black">
-                  <div aria-hidden className="absolute inset-0" style={{ background: `radial-gradient(60% 60% at 50% 60%, ${c.glow}, transparent 70%)` }} />
-                  <EditableMedia k={`home.tile.${c.id}.media`} fallback={c.art} className="absolute inset-2 transition-transform duration-500 group-hover:scale-105" mediaClassName="mx-auto h-full w-auto object-contain" />
+                <div className="relative aspect-square overflow-hidden bg-black">
+                  <EditableMedia
+                    k={`home.square.${c.id}.media`}
+                    fallback={<Image src={c.img} alt="" fill sizes="(min-width: 1280px) 20vw, (min-width: 768px) 25vw, 50vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />}
+                    className="absolute inset-0"
+                    mediaClassName="h-full w-full object-cover"
+                  />
                 </div>
                 <div className="flex flex-1 flex-col p-3.5 md:p-4">
                   <p className="flex items-center gap-1 font-semibold"><T k={`home.tile.${c.id}.title`} d={c.title} /> <Icon name="arrow-right" className="h-3.5 w-3.5 text-gold" /></p>
@@ -84,6 +108,19 @@ export default async function HomePage() {
               </Link>
             </Reveal>
           ))}
+          {/* Custom Skins (v6 §3): opens the brand → model → preview page. Full width below the squares until xl. */}
+          <Reveal delay={0.2} className="col-span-2 md:col-span-4 xl:col-span-1">
+            <Link href="/custom-skins" className="group flex h-full flex-row overflow-hidden rounded-2xl bg-card ring-1 ring-gold/25 transition hover:ring-gold/70 xl:flex-col">
+              <div className="relative w-2/5 shrink-0 overflow-hidden md:w-1/4 bg-gradient-to-b from-[#0d1016] to-black aspect-[4/3.2] xl:aspect-square xl:w-full">
+                <div aria-hidden className="absolute inset-0" style={{ background: "radial-gradient(60% 60% at 50% 60%, rgba(217,166,46,.45), transparent 70%)" }} />
+                <EditableMedia k="home.tile.customSkins.media" fallback={<SkinTileArt />} className="absolute inset-2 transition-transform duration-500 group-hover:scale-105" mediaClassName="mx-auto h-full w-auto object-contain" />
+              </div>
+              <div className="flex flex-1 flex-col justify-center p-3.5 md:p-4">
+                <p className="flex items-center gap-1 font-semibold"><T k="home.tile.customSkins.title" d="Custom Skins" /> <Icon name="arrow-right" className="h-3.5 w-3.5 text-gold" /></p>
+                <p className="mt-1 text-xs leading-snug text-muted md:text-sm"><T k="home.tile.customSkins.text" d="Try designs on your exact phone — or upload your own." /></p>
+              </div>
+            </Link>
+          </Reveal>
         </div>
 
         {/* Trust strip */}
