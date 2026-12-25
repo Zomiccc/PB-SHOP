@@ -96,17 +96,19 @@ function Scene({ progress, box, color, autoTurn }: { progress: React.RefObject<n
 
       <PhoneModel ref={phone} color={color} explodeRef={explode} />
 
-      {/* Blue + red orbit swooshes echoing the PB logo */}
-      <group ref={rig} position={[0, 0, -0.4]}>
-        <mesh ref={swooshA}>
-          <torusGeometry args={[box ? 0.95 : mobile ? 1.05 : 1.35, 0.012, 16, 160, Math.PI * 1.35]} />
-          <meshBasicMaterial color="#0077d9" transparent toneMapped={false} />
-        </mesh>
-        <mesh ref={swooshB}>
-          <torusGeometry args={[box ? 1.02 : mobile ? 1.12 : 1.45, 0.009, 16, 160, Math.PI * 1.1]} />
-          <meshBasicMaterial color="#d71920" transparent toneMapped={false} />
-        </mesh>
-      </group>
+      {/* Blue + red orbit swooshes echoing the PB logo. Not on phones: there they cross the logo and slogan. */}
+      {!box && (
+        <group ref={rig} position={[0, 0, -0.4]}>
+          <mesh ref={swooshA}>
+            <torusGeometry args={[mobile ? 1.05 : 1.35, 0.012, 16, 160, Math.PI * 1.35]} />
+            <meshBasicMaterial color="#0077d9" transparent toneMapped={false} />
+          </mesh>
+          <mesh ref={swooshB}>
+            <torusGeometry args={[mobile ? 1.12 : 1.45, 0.009, 16, 160, Math.PI * 1.1]} />
+            <meshBasicMaterial color="#d71920" transparent toneMapped={false} />
+          </mesh>
+        </group>
+      )}
 
       <Sparkles count={box ? 24 : mobile ? 40 : 90} scale={[8, 5, 3]} size={2.2} speed={0.35} color="#d9a62e" opacity={0.7} />
       {/* The contact shadow re-renders a depth pass every frame; the phone hero floats without it. */}

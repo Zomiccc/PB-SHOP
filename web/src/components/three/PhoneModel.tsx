@@ -68,18 +68,21 @@ function useScreenTexture(design: PhoneDesign, title: string | undefined, color:
     const W = 512;
     const H = Math.round(W * (design.h / design.w));
     const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
-    const g = c.getContext("2d")!;
     const pb = design.key === "pb";
+    // The home-page device is drawn at double resolution so the slogan under its logo stays sharp.
+    const scale = pb ? 2 : 1;
+    c.width = W * scale;
+    c.height = H * scale;
+    const g = c.getContext("2d")!;
+    g.scale(scale, scale);
 
     const tint = new THREE.Color(color);
     const deep = tint.clone().multiplyScalar(0.25).getStyle();
     const mid = tint.clone().lerp(new THREE.Color("#0a2c4e"), 0.5).getStyle();
     const bg = g.createLinearGradient(0, 0, W * 0.4, H);
-    bg.addColorStop(0, pb ? "#071a2b" : deep);
-    bg.addColorStop(0.5, pb ? "#0a2c4e" : mid);
-    bg.addColorStop(1, pb ? "#071a2b" : deep);
+    bg.addColorStop(0, pb ? "#04080f" : deep);
+    bg.addColorStop(0.5, pb ? "#060d18" : mid);
+    bg.addColorStop(1, pb ? "#04080f" : deep);
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
 
@@ -91,9 +94,9 @@ function useScreenTexture(design: PhoneDesign, title: string | undefined, color:
       g.fillRect(0, 0, W, H);
     };
     if (pb) {
-      glow(80, H * 0.68, 420, "rgba(0,119,217,0.85)");
-      glow(470, H * 0.85, 380, "rgba(215,25,32,0.75)");
-      glow(260, H * 0.28, 260, "rgba(217,166,46,0.18)");
+      glow(80, H * 0.68, 420, "rgba(0,119,217,0.22)");
+      glow(470, H * 0.85, 380, "rgba(215,25,32,0.2)");
+      glow(260, H * 0.28, 260, "rgba(0,119,217,0.12)");
     } else {
       glow(W * 0.2, H * 0.7, 420, tint.clone().lerp(new THREE.Color("#ffffff"), 0.2).getStyle().replace("rgb", "rgba").replace(")", ",0.75)"));
       glow(W * 0.9, H * 0.35, 340, "rgba(0,119,217,0.35)");
@@ -158,7 +161,7 @@ function useScreenTexture(design: PhoneDesign, title: string | undefined, color:
       logo.onload = () => {
         // Centred in the screen, aspect ratio kept (scaled down if it would be too tall).
         const ratio = logo.naturalHeight / logo.naturalWidth;
-        const lw = Math.min(W * 0.82, (H * 0.6) / ratio);
+        const lw = Math.min(W * 0.88, (H * 0.6) / ratio);
         const lh = lw * ratio;
         g.drawImage(logo, (W - lw) / 2, (H - lh) / 2, lw, lh);
         tex.needsUpdate = true;
@@ -188,8 +191,8 @@ function useLogoTexture(text: string | undefined) {
   }, [text]);
 }
 
-/** Home-page PB device branding (client change request §2): logo on the screen, full skin on the back. */
-const BRAND_LOGO = "/brand/pb-logo-2026.webp";
+/** Home-page PB device branding (client change request §2): logo with the slogan on the screen, full skin on the back. */
+const BRAND_LOGO = "/brand/pb-logo-2026-slogan.webp";
 const BRAND_SKIN = "/brand/pb-hero-skin.jpg";
 
 /** A rounded-rect plane whose UVs span 0–1 across it (so an image covers the whole silhouette). */
