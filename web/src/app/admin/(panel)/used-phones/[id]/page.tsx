@@ -17,7 +17,7 @@ export default async function UsedPurchasePage(props: PageProps<"/admin/used-pho
   return (
     <>
       <PageTitle title={`Purchase ${p.ref}`} sub={`${p.brand} ${p.model} · bought ${dt(p.createdAt)} by ${p.staff.name}`}>
-        <Link href="/admin/used-phones" className="text-sm text-blue">← Used-phone buying</Link>
+        <Link href="/admin/used-phones" className="text-sm text-blue">← Purchase Book</Link>
       </PageTitle>
       {created && <p className="mb-6 rounded-xl bg-emerald-600/10 px-4 py-3 text-sm text-emerald-400">Purchase saved{p.variant ? ` and added to stock as ${p.variant.sku}` : ""}.</p>}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">

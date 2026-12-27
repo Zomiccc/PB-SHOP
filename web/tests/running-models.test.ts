@@ -22,7 +22,7 @@ describe("Running models on installments", () => {
   });
 
   it("prices plans with the calculator: 30% down, 9 months (matches the partner app's Tecno figures)", () => {
-    const q = quote(73999, 0, 9, SETTING_DEFAULTS.installmentCalc);
+    const q = quote(73999, 22200, 9, SETTING_DEFAULTS.installmentCalc);
     expect(q.downPayment).toBe(22200);
     expect(q.perInstallment).toBe(8863);
   });

@@ -30,7 +30,7 @@ export async function addExpenseAction(_: FormState, f: FormData): Promise<FormS
     const e = await db.expense.create({ data: { ...data, kind, staffId: staff.id } });
     await audit({ staffId: staff.id, action: "EXPENSE_ADDED", entityType: "EXPENSE", entityId: e.id, recordLabel: `${EXPENSE_KINDS[kind].short} · ${data.category}`, after: { ...data, date: str(f, "date") } });
     revalidatePath(EXPENSE_KINDS[kind].href);
-    revalidatePath("/admin/reports");
+    revalidatePath("/admin/back-office");
     return `Saved — Rs ${data.amount.toLocaleString("en-PK")} ${data.category}`;
   });
 }
@@ -49,7 +49,7 @@ export async function updateExpenseAction(_: FormState, f: FormData): Promise<Fo
       await audit({ staffId: staff.id, action: "EXPENSE_UPDATED", entityType: "EXPENSE", entityId: before.id, recordLabel: `${EXPENSE_KINDS[kind].short} · ${before.category}`, before: d.before, after: d.after }, tx);
     });
     revalidatePath(EXPENSE_KINDS[kind].href);
-    revalidatePath("/admin/reports");
+    revalidatePath("/admin/back-office");
     return "Expense updated";
   });
 }
@@ -64,7 +64,7 @@ export async function deleteExpenseAction(_: FormState, f: FormData): Promise<Fo
       await audit({ staffId: staff.id, action: "EXPENSE_DELETED", entityType: "EXPENSE", entityId: e.id, recordLabel: `${EXPENSE_KINDS[e.kind as ExpenseKind]?.short ?? e.kind} · ${e.category}`, before: { date: e.date, category: e.category, amount: e.amount, note: e.note } }, tx);
     });
     revalidatePath(EXPENSE_KINDS[e.kind as ExpenseKind]?.href ?? "/admin/expenses");
-    revalidatePath("/admin/reports");
+    revalidatePath("/admin/back-office");
     return "Expense deleted";
   });
 }

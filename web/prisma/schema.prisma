@@ -28,6 +28,7 @@ model Staff {
   role               String    @default("ADMIN") // ADMIN | SUPER_ADMIN
   active             Boolean   @default(true)
   mustChangePassword Boolean   @default(true) // forced reset on first login
+  canResetPasswords  Boolean   @default(false) // employee allowed by the owner to see customers' password reset codes
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -115,6 +116,7 @@ model Customer {
   loyaltyTx    LoyaltyTransaction[]
   notes        Note[]
   installments InstallmentSale[]
+  phonesSold   UsedPhonePurchase[] // used phones this person sold to the shop
 }
 
 /// Every points event. Positive events (EARN / PROMO / positive ADJUST) are "lots": each keeps its own
@@ -399,6 +401,9 @@ model RepairRequest {
   assignedToId   String?
   assignedTo     Staff?    @relation("RepairAssignee", fields: [assignedToId], references: [id])
   completedAt    DateTime?
+  billedAt       DateTime? // sale receipt made: counts as a sale from this moment (src/lib/repair-sales.ts)
+  billedById     String? // staff who made the receipt
+  paymentMethod  String? // CASH | CARD | MOBILE_WALLET | BANK_TRANSFER, set when billed
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -546,6 +551,8 @@ model PasswordReset {
   id         String    @id @default(cuid())
   customerId String
   codeHash   String
+  codeEnc    String? // the code, encrypted, for Admin → Password resets; wiped once used or replaced
+  outcome    String? // USED | REPLACED
   via        String // SMS | WHATSAPP | EMAIL | STAFF (given at the counter after checking the customer)
   attempts   Int       @default(0)
   expiresAt  DateTime
@@ -554,6 +561,7 @@ model PasswordReset {
   createdAt  DateTime  @default(now())
 
   @@index([customerId, createdAt])
+  @@index([createdAt])
 }
 
 model InstallmentListing {
@@ -596,6 +604,8 @@ model InstallmentSale {
   imei           String?
   totalPrice     Int
   phoneValue     Int? // the phone's cash price — PB Points use the phone tiers on this (v4 §3)
+  phoneCost      Int? // what the phone cost the shop (owner only) — installment profit = price − cost + commission
+  commission     Int? // paid to the shop by the finance company (owner only)
   downPayment    Int
   monthlyPayment Int
   durationMonths Int
@@ -617,6 +627,8 @@ model InstallmentSale {
 model UsedPhonePurchase {
   id            String    @id @default(cuid())
   ref           String    @unique // PBU-1001
+  customerId    String? // the seller in the Customer Database
+  customer      Customer? @relation(fields: [customerId], references: [id])
   sellerName    String
   sellerPhone   String
   sellerCnic    String

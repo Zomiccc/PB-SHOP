@@ -13,9 +13,9 @@ export const metadata = { title: "Buy a used phone" };
 export default function NewUsedPurchasePage() {
   return (
     <>
-      <DeskTabs tabs={[{ href: "/admin/used-phones/new", label: "Buy a used phone" }, { href: "/admin/used-phones", label: "Records" }]} active={0} />
+      <DeskTabs tabs={[{ href: "/admin/used-phones/new", label: "Buy a used phone" }, { href: "/admin/used-phones", label: "Purchase Book" }]} active={0} />
       <PageTitle title="Buy a used phone" sub="Check the seller's original CNIC, test the phone, and record exactly one grade.">
-        <Link href="/admin/used-phones" className="text-sm text-blue">← Used-phone buying</Link>
+        <Link href="/admin/used-phones" className="text-sm text-blue">← Purchase Book</Link>
       </PageTitle>
       <ActionForm action={createUsedPurchaseAction} className="grid max-w-5xl gap-6 xl:grid-cols-2">
         <Panel title="1. Seller">

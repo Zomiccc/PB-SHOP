@@ -54,7 +54,7 @@ export function PlanRows({ initial, partners }: { initial: ManualPlan[]; partner
         <button type="button" onClick={() => setRows((x) => [...x, { ...blank(x[x.length - 1]?.partner ?? ""), down: x[x.length - 1]?.down ?? "" }])} className="btn btn-ghost !py-1.5 !text-xs">+ Add plan</button>
         <button type="button" onClick={() => setRows((x) => [...x, blank()])} className="btn btn-ghost !py-1.5 !text-xs">+ Another company</button>
       </div>
-      <p className="mt-2 text-xs text-muted">The website shows exactly these amounts — no markup or formula is added. Customers pick the company and down payment and see the months and monthly amount.</p>
+      <p className="mt-2 text-xs text-muted">The website shows these amounts exactly as typed. For the main finance company, any down payment or number of months you leave out is worked out from Settings → Installments.</p>
     </fieldset>
   );
 }

@@ -36,6 +36,7 @@ export default async function StaffPage() {
                   </select>
                 </Field>
                 <label className="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" name="active" defaultChecked={s.active} className="h-4 w-4" /> Active</label>
+                {s.role !== "SUPER_ADMIN" && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="canResetPasswords" defaultChecked={s.canResetPasswords} className="h-4 w-4" /> Can see customers&apos; password reset codes</label>}
               </div>
               <Submit>Save</Submit>
             </ActionForm>

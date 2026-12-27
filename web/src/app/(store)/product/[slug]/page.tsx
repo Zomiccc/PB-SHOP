@@ -5,7 +5,7 @@ import { ProductCard } from "@/components/product/ProductCard";
 import { getProductBySlug, getRelated, toCatalogItems } from "@/lib/catalog";
 import { getSetting } from "@/lib/settings";
 import { db } from "@/lib/db";
-import { headlineManual, plansOf } from "@/lib/installment-plans";
+import { customerPlans, headlineManual } from "@/lib/installment-plans";
 import { approvedReviews, reviewStats } from "@/lib/reviews";
 import { ReviewCard, ReviewForm, Stars } from "@/components/reviews/Reviews";
 
@@ -37,7 +37,7 @@ export default async function ProductPage(props: PageProps<"/product/[slug]">) {
     // This phone's own installment plans, if the owner listed it (Dec 2026 — typed by hand, no formulas).
     product.condition === "NEW" ? db.installmentListing.findFirst({ where: { active: true, OR: [{ productId: product.id }, { model: { startsWith: product.name } }] }, orderBy: { sortOrder: "asc" } }) : null,
   ]);
-  const own = listing ? headlineManual(plansOf(listing, financing.partnerName)) : null;
+  const own = listing ? headlineManual(customerPlans(listing, financing)) : null;
   const installment = listing && own ? { id: listing.id, monthly: own.monthly } : null;
 
   // Structured data for search engines (§10 SEO-friendly structure).

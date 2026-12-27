@@ -29,12 +29,15 @@ export default async function SettingsPage() {
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel title="Installments" className="xl:col-span-2">
           <p className="mb-4 text-sm text-muted">
-            Each phone&apos;s plans — finance company, down payment, months and monthly amount — are typed by hand in{" "}
-            <a href="/admin/installments" className="text-blue underline">Admin → Installments</a>. The website shows exactly those amounts; nothing is worked out by a formula.
+            Customers choose a down payment and a number of months for each phone. Plans typed in{" "}
+            <a href="/admin/installments" className="text-blue underline">Admin → Installments</a> are shown exactly as typed; every other choice below is worked out at your rate for the main finance company.
           </p>
-          <ActionForm action={saveSettingAction} className="flex flex-wrap items-end gap-4">
+          <ActionForm action={saveSettingAction} className="flex flex-wrap items-start gap-4">
             <input type="hidden" name="key" value="installmentCalc" />
             <Field label="Main finance company" hint="Suggested first when you add a plan" className="min-w-64 flex-1"><input name="partnerName" defaultValue={financing.partnerName} className="field" /></Field>
+            <Field label="Down payments (%)" hint="e.g. 20,30,40,50"><input name="downPaymentOptions" defaultValue={financing.downPaymentOptions} required className="field !w-40" /></Field>
+            <Field label="Months" hint="e.g. 3,6,9"><input name="termOptions" defaultValue={financing.termOptions} required className="field !w-32" /></Field>
+            <Field label="Markup per month (%)" hint="On the amount after the down payment"><input name="markupPercentPerMonth" type="number" step="0.01" min={0} defaultValue={financing.markupPercentPerMonth} required className="field !w-32" /></Field>
             <label className="flex items-center gap-2 pb-3 text-sm"><input type="checkbox" name="enabled" defaultChecked={financing.enabled} className="h-4 w-4" /> Show installments on the website</label>
             <Submit>Save</Submit>
           </ActionForm>

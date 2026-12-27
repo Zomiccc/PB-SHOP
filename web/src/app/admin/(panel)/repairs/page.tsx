@@ -4,6 +4,7 @@ import { like } from "@/lib/search";
 import { PHONE_BRANDS, REPAIR_CATEGORIES, REPAIR_STATUSES } from "@/lib/constants";
 import { Badge, Field, PageTitle, Panel, dt } from "@/components/admin/Primitives";
 import { ActionForm, Submit } from "@/components/admin/ui";
+import { REPAIR_PAYMENT_METHODS } from "@/lib/repair-sales";
 import { createWalkInRepairAction } from "../../_actions/operations";
 
 export const metadata = { title: "Repairs" };
@@ -47,12 +48,15 @@ export default async function RepairsPage(props: PageProps<"/admin/repairs">) {
             </span>
           </Field>
           <Field label="Problem" className="md:col-span-3"><textarea name="description" rows={2} required placeholder="e.g. Screen broken, needs new display" className="field" /></Field>
-          <Field label="Price (PKR)" hint="What the customer pays — can be added later"><input name="finalPrice" type="number" inputMode="numeric" min={0} className="field" /></Field>
+          <Field label="Price (PKR)" hint="What the customer pays"><input name="finalPrice" type="number" inputMode="numeric" min={0} className="field" /></Field>
           <Field label="Parts cost (PKR)" hint="What the parts cost the shop"><input name="partsCost" type="number" inputMode="numeric" min={0} className="field" /></Field>
           <Field label="Status">
             <select name="status" defaultValue="RECEIVED" className="field">
               {REPAIR_STATUSES.filter((s) => s.key !== "NEW").map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
+          </Field>
+          <Field label="Paid by">
+            <select name="paymentMethod" defaultValue="CASH" className="field">{Object.entries(REPAIR_PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           </Field>
           <details className="text-sm md:col-span-3">
             <summary className="cursor-pointer text-muted">More (IMEI, issue type)</summary>
@@ -63,7 +67,11 @@ export default async function RepairsPage(props: PageProps<"/admin/repairs">) {
               </Field>
             </div>
           </details>
-          <div className="md:col-span-3"><Submit variant="red">Save repair</Submit></div>
+          <div className="flex flex-wrap items-center gap-3 md:col-span-3">
+            <Submit variant="red" name="intent" value="bill">Sale receipt</Submit>
+            <Submit variant="ghost" name="intent" value="book">Book only — bill later</Submit>
+            <span className="text-xs text-muted">Sale receipt bills the repair now: it counts as a sale and the customer gets their PB Points.</span>
+          </div>
         </ActionForm>
       </details>
 
@@ -86,6 +94,7 @@ export default async function RepairsPage(props: PageProps<"/admin/repairs">) {
                     </div>
                     <p className="mt-1 text-sm font-semibold">{r.brand} {r.model}</p>
                     <p className="text-xs text-muted">{REPAIR_CATEGORIES[r.category as keyof typeof REPAIR_CATEGORIES] ?? r.category} · {r.name}</p>
+                    {r.billedAt && <p className="mt-1 text-[0.65rem] font-semibold text-emerald-400">Billed ✓</p>}
                     {r.assignedTo && <p className="mt-1 text-[0.65rem] text-blue">→ {r.assignedTo.name}</p>}
                   </Link>
                 ))}

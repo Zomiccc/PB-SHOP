@@ -15,10 +15,10 @@ export function summarise(purchases: { qtyChange: number; unitPrice: number | nu
   const costed = sales.filter((l) => l.unitCost != null);
   const costedRevenue = costed.reduce((s, l) => s + l.qty * l.unitPrice, 0);
   const cogs = costed.reduce((s, l) => s + l.qty * (l.unitCost ?? 0), 0);
-  const profit = costedRevenue - cogs;
+  const profit = Math.round(costedRevenue - cogs);
   return {
     investment,
-    revenue,
+    revenue: Math.round(revenue),
     cogs,
     profit,
     margin: costedRevenue > 0 ? Math.round((profit / costedRevenue) * 1000) / 10 : null,
@@ -45,7 +45,7 @@ export async function financeReport(f: ReportFilters) {
     wantSales
       ? db.orderItem.findMany({
           where: { variant, order: { paymentStatus: "PAID", createdAt: when, ...(f.staffId ? { staffId: f.staffId } : {}) } },
-          select: { qty: true, returnedQty: true, unitPrice: true, unitCost: true },
+          select: { qty: true, returnedQty: true, unitPrice: true, unitCost: true, order: { select: { subtotal: true, discount: true } } },
         })
       : [],
     db.stockMovement.findMany({
@@ -56,6 +56,8 @@ export async function financeReport(f: ReportFilters) {
     }),
   ]);
   // Units returned through POS → Return product are not sales.
-  const sold = lines.map((l) => ({ qty: l.qty - l.returnedQty, unitPrice: l.unitPrice, unitCost: l.unitCost })).filter((l) => l.qty > 0);
+  // A discount on the whole bill is shared over its lines, so revenue and profit are what was really earned.
+  const net = (l: (typeof lines)[number]) => (l.order.discount > 0 && l.order.subtotal > 0 ? (l.unitPrice * (l.order.subtotal - l.order.discount)) / l.order.subtotal : l.unitPrice);
+  const sold = lines.map((l) => ({ qty: l.qty - l.returnedQty, unitPrice: net(l), unitCost: l.unitCost })).filter((l) => l.qty > 0);
   return { summary: summarise(purchases, sold), movements };
 }

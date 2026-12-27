@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { InstallmentListing } from "@prisma/client";
 import { pkr } from "@/lib/format";
 import { AVAILABILITY, STORE_VISIT_NOTICE, type Availability } from "@/lib/installments";
-import { headlineManual, plansOf } from "@/lib/installment-plans";
+import { customerPlans, headlineManual, plansOf } from "@/lib/installment-plans";
 import type { FinancingConfig } from "@/lib/finance";
 import { ProductArt } from "../product/ProductArt";
 import { Icon } from "../ui/Icon";
@@ -57,8 +57,8 @@ export function InstallmentPhones({ listings, brands = [], heading = true, showC
         )}
         <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
           {listings.map((l, i) => {
-            // The owner's own plans for this phone (Dec 2026): the lowest monthly amount.
-            const plans = plansOf(l, config?.partnerName);
+            // This phone's plans (typed, plus those from the owner's settings): the lowest monthly amount.
+            const plans = config ? customerPlans(l, config) : plansOf(l);
             const h = headlineManual(plans);
             const monthly = h?.monthly ?? 0;
             const months = h?.months ?? l.durationMonths;

@@ -8,14 +8,16 @@ import { audit } from "@/lib/audit";
 import { requireStaff } from "@/lib/staff";
 import { awardOrderBenefits, nextRepairRef } from "@/lib/orders";
 import { restoreOrderStock } from "@/lib/inventory";
-import { changeRepairStatus } from "@/lib/repairs";
-import { earnPoints, pointsForRepair, repairDiscount, spendPoints, syncBalance } from "@/lib/loyalty";
+import { awardRepairBenefits, billRepair, changeRepairStatus } from "@/lib/repairs";
+import { customerForPhone } from "@/lib/customers";
+import { earnPoints, repairDiscount, spendPoints, syncBalance } from "@/lib/loyalty";
 import { getSetting } from "@/lib/settings";
 import { returnItems } from "@/lib/returns";
 import { ResetError, staffResetCode } from "@/lib/password-reset";
 import { notify } from "@/lib/notify";
-import { nextRewardsId } from "@/lib/rewards-id";
 import { parseBirthday } from "@/lib/passport";
+import { REPAIR_STATUSES } from "@/lib/constants";
+import { REPAIR_PAYMENT_METHODS } from "@/lib/repair-sales";
 import type { FormState } from "./auth";
 import { bool, int, optStr, run, str } from "./util";
 
@@ -151,8 +153,9 @@ export async function repairDetailsAction(_: FormState, f: FormData): Promise<Fo
   const staff = await requireStaff();
   return run(async () => {
     const r = await db.repairRequest.findUniqueOrThrow({ where: { id: str(f, "repairId") } });
-    const data = { quote: int(f, "quote"), finalPrice: int(f, "finalPrice"), partsCost: int(f, "partsCost"), assignedToId: optStr(f, "assignedToId"), imei: optStr(f, "imei") };
-    if (data.partsCost != null && data.partsCost < 0) throw new Error("Parts cost can't be negative");
+    // Once billed, the price is what is printed on the customer's receipt: only the parts cost can still change.
+    const data = { quote: r.billedAt ? r.quote : int(f, "quote"), finalPrice: r.billedAt ? r.finalPrice : int(f, "finalPrice"), partsCost: int(f, "partsCost"), assignedToId: optStr(f, "assignedToId"), imei: optStr(f, "imei") };
+    if ([data.partsCost, data.quote, data.finalPrice].some((n) => n != null && n < 0)) throw new Error("Prices can't be negative");
     await db.repairRequest.update({ where: { id: r.id }, data });
     await audit({ staffId: staff.id, action: "REPAIR_UPDATED", entityType: "REPAIR", entityId: r.id, recordLabel: `Repair ${r.ref}`, before: { quote: r.quote, finalPrice: r.finalPrice, partsCost: r.partsCost, assignedToId: r.assignedToId, imei: r.imei }, after: data });
     revalidatePath(`/admin/repairs/${r.id}`);
@@ -169,19 +172,27 @@ export async function linkRepairRewardsAction(_: FormState, f: FormData): Promis
     const phone = normalizePhone(r.phone);
     if (!/^(\+92|0)?3\d{9}$/.test(phone)) throw new Error("This repair has no valid mobile number to link");
     const c = await db.$transaction(async (tx) => {
-      const c = (await tx.customer.findUnique({ where: { phone } })) ?? (await tx.customer.create({ data: { name: r.name, phone, passportNo: await nextRewardsId(tx) } }));
-      await tx.repairRequest.update({ where: { id: r.id }, data: { customerId: c.id } });
+      const c = (await customerForPhone(tx, r.name, phone))!;
+      const linked = await tx.repairRequest.update({ where: { id: r.id }, data: { customerId: c.id } });
       await audit({ staffId: staff.id, action: "REPAIR_LINKED_TO_REWARDS", entityType: "REPAIR", entityId: r.id, recordLabel: `Repair ${r.ref}`, after: { rewardsId: c.passportNo } }, tx);
-      // Already delivered: give the repair's points now (same rule as on completion, once).
-      if (r.status === "COMPLETED") {
-        const pts = pointsForRepair(r, await getSetting("passport", tx));
-        const already = await tx.loyaltyTransaction.findFirst({ where: { repairId: r.id, type: "EARN" } });
-        if (pts > 0 && !already) await earnPoints(tx, { customerId: c.id, points: pts, source: "REPAIR", reason: `Repair ${r.ref}`, repairId: r.id, staffId: staff.id });
-      }
+      // Already billed or delivered: give the repair's points now (same rule, once).
+      if (r.status !== "CANCELLED" && (r.billedAt || r.status === "COMPLETED")) await awardRepairBenefits(tx, linked, await getSetting("passport", tx), staff.id);
       return c;
     });
     revalidatePath(`/admin/repairs/${r.id}`);
     return `Linked to PB Rewards ${c.passportNo}`;
+  });
+}
+
+/** Sale receipt for a repair already on the board: bills it, then opens the receipt to print. */
+export async function billRepairAction(_: FormState, f: FormData): Promise<FormState> {
+  const staff = await requireStaff();
+  return run(async () => {
+    const id = str(f, "repairId");
+    await billRepair(id, str(f, "paymentMethod"), staff.id);
+    revalidatePath("/admin/repairs");
+    revalidatePath(`/admin/repairs/${id}`);
+    redirect(`/admin/repairs/${id}/receipt`);
   });
 }
 
@@ -197,8 +208,14 @@ export async function createWalkInRepairAction(_: FormState, f: FormData): Promi
     const partsCost = int(f, "partsCost");
     if ((finalPrice ?? 0) < 0 || (partsCost ?? 0) < 0) throw new Error("Prices can't be negative");
     const status = str(f, "status") || "RECEIVED";
+    if (!REPAIR_STATUSES.some((s) => s.key === status)) throw new Error("Choose a status");
+    // Sale receipt (27 Dec 2026): billed straight away. "Book only" is for a phone whose price isn't known yet.
+    const bill = str(f, "intent") !== "book";
+    if (bill && !(finalPrice && finalPrice > 0)) throw new Error("Enter the price for the sale receipt — or use “Book only” if it isn't known yet");
+    const method = str(f, "paymentMethod") || "CASH";
+    if (!(method in REPAIR_PAYMENT_METHODS)) throw new Error("Choose how the customer paid");
     const r = await db.$transaction(async (tx) => {
-      const c = (await tx.customer.findUnique({ where: { phone } })) ?? (await tx.customer.create({ data: { name: str(f, "name"), phone, passportNo: await nextRewardsId(tx) } }));
+      const c = (await customerForPhone(tx, str(f, "name"), phone))!;
       const r = await tx.repairRequest.create({
         data: { ref: await nextRepairRef(tx), customerId: c.id, name: str(f, "name"), phone, brand: str(f, "brand"), model: str(f, "model"), imei: optStr(f, "imei"), category, description: str(f, "description"), finalPrice, partsCost, dropOff: "WALK_IN", status: "RECEIVED", assignedToId: staff.id },
       });
@@ -207,11 +224,13 @@ export async function createWalkInRepairAction(_: FormState, f: FormData): Promi
       return r;
     });
     await notify({ to: { phone }, subject: `Repair ${r.ref}`, text: `PB Mobiles: we've received your ${r.brand} ${r.model}. Your repair reference is ${r.ref}.` });
+    if (bill) await billRepair(r.id, method, staff.id);
     // A status other than Received picked on the form (e.g. Completed for a quick fix): same path as the status buttons,
     // so a completed repair gives its PB Points and counts in the Dashboard sales.
     if (status !== "RECEIVED") await changeRepairStatus(r.id, status, staff.id);
     revalidatePath("/admin/repairs");
-    return `Repair ${r.ref} saved`;
+    if (bill) redirect(`/admin/repairs/${r.id}/receipt`);
+    return `Repair ${r.ref} booked — not billed yet. Open it and press Sale receipt when the price is agreed.`;
   });
 }
 
@@ -321,6 +340,7 @@ export async function redeemRewardAction(_: FormState, f: FormData): Promise<For
       if (!repairId) throw new Error("Choose the repair this discount is for");
       const r = await db.repairRequest.findUniqueOrThrow({ where: { id: repairId } });
       if (r.customerId && r.customerId !== c.id) throw new Error("That repair belongs to another customer");
+      if (r.billedAt) throw new Error(`Repair ${r.ref} already has its sale receipt — rewards must be used before billing`);
       if (r.rewardDiscount) throw new Error(`Repair ${r.ref} already has a PB Rewards discount`);
       const charge = r.finalPrice ?? r.quote;
       if (charge == null) throw new Error(`Set the quote or final charge on repair ${r.ref} first`);
@@ -371,6 +391,8 @@ export async function deleteCustomerAction(_: FormState, f: FormData): Promise<F
       await tx.order.updateMany({ where: { customerId: c.id }, data: { customerId: null } });
       await tx.repairRequest.updateMany({ where: { customerId: c.id }, data: { customerId: null } });
       await tx.installmentSale.updateMany({ where: { customerId: c.id }, data: { customerId: null } });
+      await tx.usedPhonePurchase.updateMany({ where: { customerId: c.id }, data: { customerId: null } });
+      await tx.passwordReset.deleteMany({ where: { customerId: c.id } });
       await tx.note.deleteMany({ where: { customerId: c.id, kind: "CUSTOMER" } });
       await tx.note.updateMany({ where: { customerId: c.id }, data: { customerId: null } });
       await tx.loyaltyTransaction.deleteMany({ where: { customerId: c.id } });
@@ -402,11 +424,13 @@ export async function returnProductAction(_: FormState, f: FormData): Promise<Fo
 /** Forgot password at the counter (Dec 2026): staff check the customer, then read out a one-time code. */
 export async function customerResetCodeAction(_: FormState, f: FormData): Promise<FormState> {
   const staff = await requireStaff();
+  if (!staff.canResetPasswords) return { error: "Only the owner, or staff the owner has allowed, can give reset codes" };
   return run(async () => {
     const id = str(f, "customerId");
     try {
       const code = await staffResetCode(id, staff.id);
       await audit({ staffId: staff.id, action: "CUSTOMER_RESET_CODE", entityType: "CUSTOMER", entityId: id, recordLabel: "Password reset code given at the counter" });
+      revalidatePath("/admin/password-resets");
       return `Reset code: ${code} — give it only to the customer, after checking it's them. It works once, for 15 minutes, on the website's "Forgot password?" screen.`;
     } catch (e) {
       if (e instanceof ResetError) throw new Error(e.message);

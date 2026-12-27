@@ -89,8 +89,8 @@ describe("Installment appointments (§7)", () => {
 
 describe("Final PB Points rules", () => {
   it("defaults: 30% minimum down payment; installment booking on", () => {
-    expect(SETTING_DEFAULTS.installmentCalc.minDownPaymentPercent).toBe(30);
-    expect(SETTING_DEFAULTS.installmentCalc.downPaymentOptions).toBe("30,40,50");
+    expect(SETTING_DEFAULTS.installmentCalc.minDownPaymentPercent).toBe(20);
+    expect(SETTING_DEFAULTS.installmentCalc.downPaymentOptions).toBe("20,30,40,50");
     expect(SETTING_DEFAULTS.installmentAppointments.enabled).toBe(true);
   });
   it("a repair cancelled after completion has its points reversed — redeemed points are not restored", async () => {

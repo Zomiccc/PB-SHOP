@@ -37,7 +37,8 @@ export function ActionForm({
         onSubmit={(e) => {
           e.preventDefault();
           if (confirm && !window.confirm(confirm)) return;
-          const fd = new FormData(e.currentTarget);
+          // The pressed button counts too, so one form can have two actions (e.g. Sale receipt / Book only).
+          const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
           startTransition(() => formAction(fd));
         }}
       >
@@ -57,12 +58,12 @@ export function ActionForm({
   );
 }
 
-export function Submit({ children, variant = "primary", className }: { children: React.ReactNode; variant?: "primary" | "red" | "gold" | "ghost"; className?: string }) {
+export function Submit({ children, variant = "primary", className, name, value }: { children: React.ReactNode; variant?: "primary" | "red" | "gold" | "ghost"; className?: string; name?: string; value?: string }) {
   const pending = useContext(Pending);
   // Ghost = outlined in the light ink colour (the admin is dark); the text sits in a <span> so .btn-ghost:hover can invert it.
   const v = { primary: "btn-primary", red: "btn-red", gold: "btn-gold", ghost: "btn-ghost text-ink" }[variant];
   return (
-    <button disabled={pending} className={cn("btn !py-2.5 !text-sm disabled:opacity-50", v, className)}>
+    <button name={name} value={value} disabled={pending} className={cn("btn !py-2.5 !text-sm disabled:opacity-50", v, className)}>
       <span>{pending ? "Working…" : children}</span>
     </button>
   );

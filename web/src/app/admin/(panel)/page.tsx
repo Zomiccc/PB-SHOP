@@ -5,6 +5,7 @@ import { pkr } from "@/lib/format";
 import { REPAIR_STATUSES } from "@/lib/constants";
 import { Badge, PageTitle, Panel, Stat, Table, Td, dt, statusTone } from "@/components/admin/Primitives";
 import { BarChart } from "@/components/admin/BarChart";
+import { repairCharge, repairProfit, repairSaleDate, repairSalesWhere } from "@/lib/repair-sales";
 import { EXPENSE_KINDS, expenseTotals, pktDay, pktDayStart } from "@/lib/expenses";
 
 export const metadata = { title: "Dashboard" };
@@ -24,8 +25,8 @@ export default async function Dashboard(props: PageProps<"/admin">) {
     db.order.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
     db.repairRequest.findMany({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] } }, orderBy: { createdAt: "asc" }, take: 8 }),
     db.order.findMany({ where: paidSince(since14), select: { total: true, refundedTotal: true, createdAt: true, channel: true, payments: { select: { verifiedAt: true } } } }),
-    // Completed repairs are sales too (follow-up, 25 Nov): what the customer paid, less any PB Rewards discount.
-    db.repairRequest.findMany({ where: { status: "COMPLETED", completedAt: { gte: since14 } }, select: { finalPrice: true, quote: true, partsCost: true, rewardDiscount: true, completedAt: true } }),
+    // Billed or completed repairs are sales too: what the customer paid, less any PB Rewards discount.
+    db.repairRequest.findMany({ where: repairSalesWhere(since14), select: { status: true, billedAt: true, finalPrice: true, quote: true, partsCost: true, rewardDiscount: true, completedAt: true } }),
     db.installmentSale.findMany({ where: { createdAt: { gte: start }, status: { not: "CANCELLED" } }, select: { totalPrice: true, phoneValue: true } }),
     expenseTotals(),
     typeof installment === "string" ? db.installmentSale.findUnique({ where: { id: installment }, select: { ref: true, phoneModel: true, customerName: true } }) : null,
@@ -33,18 +34,17 @@ export default async function Dashboard(props: PageProps<"/admin">) {
   const paidAt = (o: { createdAt: Date; channel?: string; payments: { verifiedAt: Date | null }[] }) =>
     o.channel === "ONLINE" ? o.payments.map((p) => p.verifiedAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? o.createdAt : o.createdAt;
   const todaysOrders = todayOrders.filter((o) => paidAt(o) >= start);
-  const repairCharge = (r: (typeof repairs14)[number]) => Math.max(0, (r.finalPrice ?? r.quote ?? 0) - (r.rewardDiscount ?? 0));
-  const repairsToday = repairs14.filter((r) => r.completedAt! >= start);
+  const repairsToday = repairs14.filter((r) => repairSaleDate(r)! >= start);
   const shopToday = todaysOrders.reduce((s, o) => s + o.total - o.refundedTotal, 0);
   const repairToday = repairsToday.reduce((s, r) => s + repairCharge(r), 0);
-  const repairProfitToday = repairsToday.reduce((s, r) => s + repairCharge(r) - (r.partsCost ?? 0), 0);
+  const repairProfitToday = repairsToday.reduce((s, r) => s + repairProfit(r), 0);
   const installmentToday = installmentsToday.reduce((s, i) => s + (i.phoneValue ?? i.totalPrice), 0);
   const low = variants.filter((v) => v.stockQty <= v.lowStockThreshold);
   const series = Array.from({ length: 14 }, (_, i) => {
     const d = new Date(since14.getTime() + i * 86400_000);
     const key = d.toDateString();
     const orders = paid14.filter((o) => paidAt(o).toDateString() === key).reduce((s, o) => s + o.total - o.refundedTotal, 0);
-    const repairs = repairs14.filter((r) => r.completedAt!.toDateString() === key).reduce((s, r) => s + repairCharge(r), 0);
+    const repairs = repairs14.filter((r) => repairSaleDate(r)!.toDateString() === key).reduce((s, r) => s + repairCharge(r), 0);
     return { label: d.toLocaleDateString("en-PK", { day: "numeric", month: "short" }), value: orders + repairs };
   });
   const statusLabel = (k: string) => REPAIR_STATUSES.find((s) => s.key === k)?.label ?? k;
@@ -66,7 +66,7 @@ export default async function Dashboard(props: PageProps<"/admin">) {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Repairs delivered today" value={pkr(repairToday)} hint={`${repairsToday.length} repair(s) · profit after parts ${pkr(repairProfitToday)}`} />
+        <Stat label="Repair sales today" value={pkr(repairToday)} hint={`${repairsToday.length} repair(s)${staff.role === "SUPER_ADMIN" ? ` · profit after parts ${pkr(repairProfitToday)}` : ""}`} />
         <Stat label="Installment sales today" value={pkr(installmentToday)} hint={`${installmentsToday.length} phone(s)`} />
       </div>
 

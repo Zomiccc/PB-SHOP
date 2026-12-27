@@ -46,8 +46,8 @@ export const SETTING_DEFAULTS = {
   installmentCalc: {
     enabled: true,
     partnerName: "our financing partner",
-    minDownPaymentPercent: 30, // v6 §6: plans start at 30% — 10% and 20% removed
-    downPaymentOptions: "30,40,50",
+    minDownPaymentPercent: 20, // 27 Dec 2026: 20% is back, as in the partner's app
+    downPaymentOptions: "20,30,40,50",
     termOptions: "3,6,9", // the 12-month plan was removed (client request)
     period: "MONTHLY",
     markupPercentPerMonth: 6,

@@ -8,7 +8,8 @@ import { ActionForm, Submit } from "@/components/admin/ui";
 import { NotesList } from "@/components/admin/NotesList";
 import { getSetting } from "@/lib/settings";
 import { pointsForRepair } from "@/lib/loyalty";
-import { addNoteAction, linkRepairRewardsAction, redeemRewardAction, repairDetailsAction, repairStatusAction } from "../../../_actions/operations";
+import { REPAIR_PAYMENT_METHODS, repairCharge, type RepairPaymentMethod } from "@/lib/repair-sales";
+import { addNoteAction, billRepairAction, linkRepairRewardsAction, redeemRewardAction, repairDetailsAction, repairStatusAction } from "../../../_actions/operations";
 import { Attachments } from "@/components/admin/Attachments";
 import { requireStaffPage } from "@/lib/staff";
 
@@ -145,11 +146,31 @@ export default async function RepairPage(props: PageProps<"/admin/repairs/[id]">
             <p className="mt-2 text-xs text-muted">{DROP_OFF[r.dropOff as keyof typeof DROP_OFF]}{r.preferredAt ? ` · preferred ${dt(r.preferredAt)}` : ""}</p>
           </Panel>
 
+          <Panel title="Sale receipt">
+            {r.billedAt ? (
+              <div className="space-y-3 text-sm">
+                <p><Badge tone={r.status === "CANCELLED" ? "red" : "green"}>{r.status === "CANCELLED" ? "Cancelled" : "Billed"}</Badge> <b>{pkr(repairCharge(r))}</b> · {REPAIR_PAYMENT_METHODS[r.paymentMethod as RepairPaymentMethod] ?? "—"} · {dt(r.billedAt)}</p>
+                <Link href={`/admin/repairs/${r.id}/receipt`} className="btn btn-gold !py-2.5 !text-sm">Print sale receipt</Link>
+              </div>
+            ) : r.status === "CANCELLED" ? (
+              <p className="text-sm text-muted">This repair is cancelled.</p>
+            ) : charge ? (
+              <ActionForm action={billRepairAction} className="space-y-3">
+                <input type="hidden" name="repairId" value={r.id} />
+                <p className="text-sm">Customer pays <b>{pkr(repairCharge(r))}</b>. Billing counts it as a sale and gives the PB Points now.</p>
+                <Field label="Paid by"><select name="paymentMethod" defaultValue="CASH" className="field">{Object.entries(REPAIR_PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+                <Submit variant="red">Sale receipt</Submit>
+              </ActionForm>
+            ) : (
+              <p className="text-sm text-muted">Enter and save the price below first, then make the sale receipt.</p>
+            )}
+          </Panel>
+
           <Panel title="Price">
             <ActionForm action={repairDetailsAction} className="space-y-3">
               <input type="hidden" name="repairId" value={r.id} />
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Price (PKR)" hint="What the customer pays"><input name="finalPrice" type="number" inputMode="numeric" defaultValue={r.finalPrice ?? ""} className="field !py-3 text-base" /></Field>
+                <Field label="Price (PKR)" hint={r.billedAt ? "On the receipt — can't change now" : "What the customer pays"}><input name="finalPrice" type="number" inputMode="numeric" min={0} readOnly={!!r.billedAt} defaultValue={r.finalPrice ?? ""} className="field !py-3 text-base" /></Field>
                 <Field label="Parts cost (PKR)" hint="What the parts cost the shop"><input name="partsCost" type="number" inputMode="numeric" min={0} defaultValue={r.partsCost ?? ""} className="field !py-3 text-base" /></Field>
               </div>
               {charge != null && (
@@ -161,7 +182,7 @@ export default async function RepairPage(props: PageProps<"/admin/repairs/[id]">
               <details className="rounded-xl bg-white/5 px-3 py-2 text-sm">
                 <summary className="cursor-pointer text-muted">More (quote, IMEI, technician)</summary>
                 <div className="mt-3 space-y-3">
-                  <Field label="Quote (PKR)" hint="Shown to the customer on the tracking page"><input name="quote" type="number" defaultValue={r.quote ?? ""} className="field" /></Field>
+                  <Field label="Quote (PKR)" hint="Shown to the customer on the tracking page"><input name="quote" type="number" readOnly={!!r.billedAt} defaultValue={r.quote ?? ""} className="field" /></Field>
                   <Field label="IMEI / serial"><input name="imei" defaultValue={r.imei ?? ""} className="field" /></Field>
                   <Field label="Assigned technician">
                     <select name="assignedToId" defaultValue={r.assignedToId ?? ""} className="field">
@@ -183,9 +204,9 @@ export default async function RepairPage(props: PageProps<"/admin/repairs/[id]">
                 <p className="mt-1 text-muted">
                   {earned > 0
                     ? `+${earned} PB Points given for this repair.`
-                    : r.status === "COMPLETED"
-                      ? "No points — this repair has no price."
-                      : `Earns ${pointsForRepair(r, rules)} PB Points when delivered (1 point per Rs ${rules.rupeesPerPoint} of the price).`}
+                    : r.status === "COMPLETED" || r.billedAt
+                      ? "No points for this repair."
+                      : `Earns ${pointsForRepair(r, rules)} PB Points when billed or delivered (1 point per Rs ${rules.rupeesPerPoint} of the price).`}
                 </p>
               </div>
             ) : (
@@ -197,7 +218,7 @@ export default async function RepairPage(props: PageProps<"/admin/repairs/[id]">
             )}
             {r.rewardDiscount ? (
               <p className="text-sm"><Badge tone="green">Applied</Badge> Rs {r.rewardDiscount.toLocaleString("en-PK")} off labour{charge != null ? ` · customer pays ${pkr(charge - r.rewardDiscount)}` : ""}</p>
-            ) : !r.customer || repairRewards.length === 0 ? null : (
+            ) : !r.customer || r.billedAt || repairRewards.length === 0 ? null : (
               <ActionForm action={redeemRewardAction} className="space-y-2">
                 <input type="hidden" name="customerId" value={r.customer.id} />
                 <input type="hidden" name="repairId" value={r.id} />

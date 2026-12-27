@@ -84,16 +84,16 @@ export async function POST(req: Request) {
     throw e;
   }
   const hash = await bcrypt.hash(d.password, 10);
-  const existing = await db.customer.findUnique({ where: { phone }, include: { orders: { select: { number: true } }, repairs: { select: { ref: true } } } });
+  const existing = await db.customer.findUnique({ where: { phone }, include: { orders: { select: { number: true } }, repairs: { select: { ref: true } }, installments: { select: { ref: true } }, phonesSold: { select: { ref: true } } } });
 
   if (existing?.passwordHash) return NextResponse.json({ error: "An account with this number already exists — please log in", fields: { phone: ["Already registered"] } }, { status: 409 });
 
   if (existing) {
     const proof = (d.proof ?? "").toUpperCase();
-    const valid = existing.orders.some((o) => o.number === proof) || existing.repairs.some((r) => r.ref === proof);
+    const valid = existing.orders.some((o) => o.number === proof) || [...existing.repairs, ...existing.installments, ...existing.phonesSold].some((r) => r.ref === proof);
     if (!valid) {
       return NextResponse.json(
-        { error: "We found a PB Rewards account for this number. Enter an order number (PB-…) or repair reference (PBR-…) from a past visit to claim it.", needsProof: true, fields: { proof: ["Required to claim your existing PB Rewards account"] } },
+        { error: "We found a PB Rewards account for this number. Enter an order number (PB-…) or repair reference (PBR-…) from a past visit, or your PBI-… / PBU-… number if you bought on installments or sold us a phone, to claim it.", needsProof: true, fields: { proof: ["Required to claim your existing PB Rewards account"] } },
         { status: 409 },
       );
     }

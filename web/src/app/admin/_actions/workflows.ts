@@ -3,11 +3,12 @@
 import { redirect } from "next/navigation";
 import { normalizePhone } from "@/lib/format";
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { USED_WARRANTY } from "@/lib/constants";
 import { audit } from "@/lib/audit";
 import { requireStaff } from "@/lib/staff";
-import { nextRewardsId } from "@/lib/rewards-id";
+import { customerForPhone } from "@/lib/customers";
 import { suggestCodes } from "@/lib/barcode";
 import { assertVariantGrade } from "@/lib/grade";
 import { assertImeiFree, receiveStock } from "@/lib/inventory";
@@ -56,8 +57,10 @@ export async function createInstallmentSaleAction(_: FormState, f: FormData): Pr
     const price = int(f, "phoneValue") ?? listing?.regularPrice ?? null;
     if (!price || price <= 0) throw new Error("Enter the phone's retail price");
 
+    const stocked = imei ? await db.variant.findFirst({ where: { imei }, select: { costPrice: true } }) : null;
+
     const sale = await db.$transaction(async (tx) => {
-      const customer = (await tx.customer.findUnique({ where: { phone } })) ?? (await tx.customer.create({ data: { name, phone, passportNo: await nextRewardsId(tx) } }));
+      const customer = (await customerForPhone(tx, name, phone))!;
       const count = await tx.installmentSale.count();
       const s = await tx.installmentSale.create({
         data: {
@@ -71,6 +74,8 @@ export async function createInstallmentSaleAction(_: FormState, f: FormData): Pr
           cnicNumber,
           totalPrice: price,
           phoneValue: price,
+          // The shop's cost of this very phone when its IMEI is in stock; otherwise the owner enters it later.
+          phoneCost: stocked?.costPrice ?? null,
           downPayment: 0,
           monthlyPayment: 0,
           durationMonths: 0,
@@ -99,14 +104,20 @@ export async function updateInstallmentSaleAction(_: FormState, f: FormData): Pr
     // The Status field was removed from the form (25 Nov) — a sale keeps its status unless one is sent.
     const status = str(f, "status") || s.status;
     if (!SALE_STATUSES.includes(status)) throw new Error("Choose a status");
-    const data = { status, imei: optStr(f, "imei"), notes: optStr(f, "notes") };
+    const data: Prisma.InstallmentSaleUncheckedUpdateInput = { status, ...(f.has("imei") ? { imei: optStr(f, "imei") } : {}), ...(f.has("notes") ? { notes: optStr(f, "notes") } : {}) };
+    // Cost and commission: the owner only, and only from the owner's own form.
+    if (staff.role === "SUPER_ADMIN" && f.has("phoneCost")) {
+      data.phoneCost = int(f, "phoneCost");
+      data.commission = int(f, "commission");
+      if ((data.phoneCost ?? 0) < 0 || (data.commission ?? 0) < 0) throw new Error("Amounts can't be negative");
+    }
     let points = 0;
     await db.$transaction(async (tx) => {
       await tx.installmentSale.update({ where: { id: s.id }, data });
       // PB Points (v4 §3): given once the phone is handed over; reversed if the sale is then cancelled.
       if (HANDED_OVER.includes(status)) points = await awardInstallmentPoints(tx, s.id, staff.id);
       else if (status === "CANCELLED") points = -(await reverseInstallmentPoints(tx, s.id, staff.id));
-      await audit({ staffId: staff.id, action: "INSTALLMENT_SALE_UPDATED", entityType: "INSTALLMENT", entityId: s.id, recordLabel: s.ref, before: { status: s.status, imei: s.imei }, after: { status, imei: data.imei, points: points || undefined } }, tx);
+      await audit({ staffId: staff.id, action: "INSTALLMENT_SALE_UPDATED", entityType: "INSTALLMENT", entityId: s.id, recordLabel: s.ref, before: { status: s.status, imei: s.imei, phoneCost: s.phoneCost, commission: s.commission }, after: { ...data, points: points || undefined } }, tx);
     });
     revalidatePath(`/admin/installments/sales/${s.id}`);
     return points > 0 ? `Saved — ${points} PB Points added to the customer's PB Rewards account` : points < 0 ? `Saved — ${-points} PB Points reversed` : "Saved";
@@ -138,8 +149,10 @@ export async function createUsedPurchaseAction(_: FormState, f: FormData): Promi
     const p = await db.$transaction(async (tx) => {
       await assertImeiFree(tx, imei);
       const count = await tx.usedPhonePurchase.count();
+      const seller = await customerForPhone(tx, str(f, "sellerName"), phone);
       const purchase = await tx.usedPhonePurchase.create({
         data: {
+          customerId: seller?.id ?? null,
           ref: `PBU-${1001 + count}`,
           sellerName: str(f, "sellerName"),
           sellerPhone: phone,

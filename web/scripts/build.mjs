@@ -19,6 +19,7 @@ if (/^postgres(ql)?:\/\//.test(url)) {
   const direct = process.env.DATABASE_URL_UNPOOLED || url; // Neon: schema changes need the direct (non-pooled) address
   run("npx prisma db push --skip-generate", { DATABASE_URL: direct });
   run("npx prisma db seed", { SEED_ONLY_IF_EMPTY: "1", DATABASE_URL: direct });
+  run("npx tsx scripts/upgrade-27dec.ts", { DATABASE_URL: direct });
   run("npx next build --webpack");
 } else {
   run("npx next build");

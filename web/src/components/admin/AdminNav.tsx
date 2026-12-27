@@ -6,9 +6,9 @@ import { useState } from "react";
 import { cn } from "@/lib/format";
 import { Icon } from "../ui/Icon";
 
-type Item = { href: string; label: string; icon: string; badge?: number; superOnly?: boolean; match?: string };
+type Item = { href: string; label: string; icon: string; badge?: number; superOnly?: boolean; hidden?: boolean; match?: string };
 
-export function AdminNav({ role, name, counts, logout }: { role: string; name: string; counts: { lowStock: number; newRepairs: number; inbox: number; onHold: number; reviews: number; chats: number; installments: number }; logout: () => Promise<void> }) {
+export function AdminNav({ role, name, canResetPasswords, counts, logout }: { role: string; name: string; canResetPasswords: boolean; counts: { resets: number; lowStock: number; newRepairs: number; inbox: number; onHold: number; reviews: number; chats: number; installments: number }; logout: () => Promise<void> }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const isSuper = role === "SUPER_ADMIN";
@@ -21,7 +21,7 @@ export function AdminNav({ role, name, counts, logout }: { role: string; name: s
         { href: "/admin/pos", label: "POS / Sell", icon: "card" },
         { href: "/admin/pos/returns", label: "Return product", icon: "rotate" },
         { href: "/admin/installments/sales/new", label: "Installment sale", icon: "id-card", match: "/admin/installments", badge: counts.installments },
-        { href: "/admin/used-phones/new", label: "Buy a used phone", icon: "cash", match: "/admin/used-phones" },
+        { href: "/admin/used-phones/new", label: "Buy a used phone", icon: "cash", match: "/admin/used-phones/new" },
         { href: "/admin/cards", label: "Rewards cards", icon: "id-card" },
       ],
     },
@@ -34,7 +34,9 @@ export function AdminNav({ role, name, counts, logout }: { role: string; name: s
         { href: "/admin/inventory", label: "Inventory & items", icon: "box", badge: counts.lowStock },
         { href: "/admin/accessory-prices", label: "Accessory prices & offers", icon: "tag" },
         { href: "/admin/skins", label: "Custom skins", icon: "phone" },
-        { href: "/admin/customers", label: "Customers & loyalty", icon: "user" },
+        { href: "/admin/used-phones", label: "Purchase Book", icon: "cash" },
+        { href: "/admin/customers", label: "Customer Database", icon: "user" },
+        { href: "/admin/password-resets", label: "Password resets", icon: "id-card", badge: counts.resets, hidden: !canResetPasswords },
         { href: "/admin/referrals", label: "Referrals", icon: "gift" },
         { href: "/admin/inbox", label: "Inbox & chat", icon: "chat", badge: counts.inbox + counts.chats },
         { href: "/admin/broadcasts", label: "Announcements", icon: "megaphone" },
@@ -42,12 +44,12 @@ export function AdminNav({ role, name, counts, logout }: { role: string; name: s
         { href: "/admin/repair-expenses", label: "Repair Parts & Tools Expenses", icon: "wrench" },
         { href: "/admin/rewards-gifting", label: "Rewards Gifting", icon: "gift" },
         { href: "/admin/reviews", label: "Reviews", icon: "star", badge: counts.reviews },
-        { href: "/admin/reports", label: "Reports", icon: "star" },
       ],
     },
     {
       title: "Owner",
       items: [
+        { href: "/admin/back-office", label: "Back Office", icon: "star", superOnly: true },
         { href: "/admin/audit", label: "Audit log", icon: "clock", superOnly: true },
         { href: "/admin/staff", label: "Staff accounts", icon: "user", superOnly: true },
         { href: "/admin/website", label: "Edit website", icon: "sparkle", superOnly: true },
@@ -60,7 +62,7 @@ export function AdminNav({ role, name, counts, logout }: { role: string; name: s
   const nav = (
     <nav className="flex flex-col gap-6">
       {groups.map((g) => {
-        const items = g.items.filter((i) => !i.superOnly || isSuper);
+        const items = g.items.filter((i) => !i.hidden && (!i.superOnly || isSuper));
         if (!items.length) return null;
         return (
           <div key={g.title}>

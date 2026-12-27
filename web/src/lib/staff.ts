@@ -12,7 +12,7 @@ import { isDemoMode } from "./demo";
  * an employee locks them out immediately.
  */
 
-export type StaffUser = { id: string; name: string; email: string; role: StaffRole; mustChangePassword: boolean };
+export type StaffUser = { id: string; name: string; email: string; role: StaffRole; mustChangePassword: boolean; /** Owner, or an employee the owner allowed (Staff accounts). */ canResetPasswords: boolean };
 
 const SESSION_HOURS = 12;
 
@@ -40,7 +40,7 @@ export async function getStaff(): Promise<StaffUser | null> {
   if (!session || session.kind !== "staff") return null;
   const s = await db.staff.findUnique({ where: { id: session.sub } });
   if (!s || !s.active) return null;
-  return { id: s.id, name: s.name, email: s.email, role: s.role as StaffRole, mustChangePassword: s.mustChangePassword && !(await isDemoMode()) };
+  return { id: s.id, name: s.name, email: s.email, role: s.role as StaffRole, mustChangePassword: s.mustChangePassword && !(await isDemoMode()), canResetPasswords: s.role === "SUPER_ADMIN" || s.canResetPasswords };
 }
 
 /** For admin pages: redirects to login, or to the password page if a reset is pending. */

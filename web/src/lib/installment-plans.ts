@@ -1,4 +1,5 @@
-/** Pure helpers for the owner's hand-typed installment plans — safe to use in the browser. */
+/** Pure helpers for installment plans (typed by the owner, or worked out from the owner's settings) — safe to use in the browser. */
+import { downPaymentList, quote, termList, type FinancingConfig } from "./finance";
 
 /** Monthly payment after the down payment, rounded up to the rupee (older single-plan listings). */
 const legacyMonthly = (l: { installmentTotal: number; downPayment: number; durationMonths: number }) =>
@@ -41,3 +42,30 @@ export function headlineManual(plans: ManualPlan[]) {
   return [...plans].sort((a, b) => a.monthly - b.monthly || a.down - b.down)[0] ?? null;
 }
 
+/** "30%" for a down payment, as customers see it. */
+export const downPercent = (down: number, cashPrice: number) => (cashPrice > 0 ? Math.round((down / cashPrice) * 100) : 0);
+
+/**
+ * Every plan a customer can pick (27 Dec 2026): the owner's typed plans, plus the other down payments and months from
+ * Settings → Installments for the main finance company, worked out at the owner's rate. A typed plan always
+ * wins over a worked-out one. Phones sold only through other companies show just their typed plans.
+ */
+export function customerPlans(l: { plans?: string | null; downPayment: number; durationMonths: number; installmentTotal: number; regularPrice: number }, cfg: FinancingConfig): ManualPlan[] {
+  const typed = plansOf(l, cfg.partnerName);
+  const main = cfg.partnerName.trim() || "Installments";
+  const isMain = (p: ManualPlan) => p.partner.toLowerCase() === main.toLowerCase();
+  if (cfg.period === "WEEKLY" || l.regularPrice < cfg.minPrice || (typed.length && !typed.some(isMain))) return typed;
+  const mine = typed.filter(isMain);
+  const partner = mine[0]?.partner ?? main;
+  const extra: ManualPlan[] = [];
+  for (const pct of downPaymentList(cfg)) {
+    // The owner may have typed a rounded amount for the same percentage (e.g. Rs 33,000): use theirs.
+    const down = mine.find((p) => downPercent(p.down, l.regularPrice) === Math.round(pct))?.down ?? Math.round((l.regularPrice * pct) / 100);
+    for (const months of termList(cfg)) {
+      if (mine.some((p) => p.down === down && p.months === months)) continue;
+      const monthly = quote(l.regularPrice, down, months, { ...cfg, minDownPaymentPercent: 0 }).perInstallment;
+      if (monthly > 0) extra.push({ partner, down, months, monthly });
+    }
+  }
+  return [...typed, ...extra].sort((a, b) => a.partner.localeCompare(b.partner) || a.down - b.down || a.months - b.months);
+}

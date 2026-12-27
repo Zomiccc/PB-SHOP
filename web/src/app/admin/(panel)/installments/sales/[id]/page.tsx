@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pkr } from "@/lib/format";
+import { installmentProfit } from "@/lib/back-office";
 import { requireStaffPage } from "@/lib/staff";
 import { Field, PageTitle, Panel, dt } from "@/components/admin/Primitives";
 import { ActionForm, Submit } from "@/components/admin/ui";
@@ -45,6 +46,19 @@ export default async function InstallmentSalePage(props: PageProps<"/admin/insta
             )}
             <p className="mt-3 text-xs text-muted">Created {dt(s.createdAt)} by {s.staff.name}{s.listing ? ` · from listing “${s.listing.model}”` : ""}</p>
           </Panel>
+          {me.role === "SUPER_ADMIN" && (
+            <Panel title="Profit (owner only)" id="profit">
+              <ActionForm action={updateInstallmentSaleAction} className="space-y-3">
+                <input type="hidden" name="id" value={s.id} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Phone cost (Rs)" hint="What the shop paid for this phone"><input name="phoneCost" type="number" inputMode="numeric" min={0} defaultValue={s.phoneCost ?? ""} className="field" /></Field>
+                  <Field label="Commission (Rs)" hint="From the finance company, if any"><input name="commission" type="number" inputMode="numeric" min={0} defaultValue={s.commission ?? ""} className="field" /></Field>
+                </div>
+                <p className="text-sm">{installmentProfit(s) == null ? <span className="text-muted">Enter the phone cost to count this sale&apos;s profit in the Back Office.</span> : <>Profit: <b className="text-emerald-400">{pkr(installmentProfit(s)!)}</b> <span className="text-xs text-muted">= price − cost + commission</span></>}</p>
+                <Submit>Save</Submit>
+              </ActionForm>
+            </Panel>
+          )}
           <Panel title="IMEI & notes">
             <ActionForm action={updateInstallmentSaleAction} className="space-y-3">
               <input type="hidden" name="id" value={s.id} />

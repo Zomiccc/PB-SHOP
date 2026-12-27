@@ -23,7 +23,7 @@ export type PickerListing = {
   interestPercent: number;
   planLabel: string | null;
   availability: string;
-  /** The owner's own plans for this phone (Dec 2026). */
+  /** Every plan the customer can pick for this phone (customerPlans). */
   plans: ManualPlan[];
 };
 
@@ -33,7 +33,7 @@ const AVAIL: Record<string, { label: string; tone: string }> = {
   OUT_OF_STOCK: { label: "Out of stock", tone: "bg-red/15 text-red" },
 };
 
-/** A model's headline plan: the lowest monthly amount among the owner's own plans (Dec 2026 — no formulas). */
+/** A model's headline plan: the lowest monthly amount among its plans. */
 function planOf(l: PickerListing) {
   const h = headlineManual(l.plans);
   return h ? { monthly: h.monthly, down: h.down, months: h.months } : { monthly: 0, down: l.downPayment, months: l.durationMonths };
@@ -43,7 +43,7 @@ function planOf(l: PickerListing) {
  * Installments, step by step: 1. choose the brand (logo tiles) → 2. choose the model → 3. see the
  * store's plan and the calculator for that phone. Purchases are completed in store with a CNIC.
  */
-export function InstallmentPicker({ brands, listings, initialBrand, initialPlan }: { brands: Brand[]; listings: PickerListing[]; /** No longer used: plans are typed per phone (Dec 2026). */ config?: FinancingConfig; initialBrand?: string; initialPlan?: string }) {
+export function InstallmentPicker({ brands, listings, initialBrand, initialPlan }: { brands: Brand[]; listings: PickerListing[]; /** Not used here: plans arrive worked out (customerPlans). */ config?: FinancingConfig; initialBrand?: string; initialPlan?: string }) {
   const startPlan = listings.find((l) => l.id === initialPlan);
   const [brand, setBrand] = useState<string | null>(startPlan?.brand ?? initialBrand ?? null);
   const [planId, setPlanId] = useState<string | null>(startPlan?.id ?? null);
@@ -157,7 +157,7 @@ export function InstallmentPicker({ brands, listings, initialBrand, initialPlan 
                 <Fact k="Plan" v={`${planOf(plan).months} monthly payments`} />
                 <Fact k="Cash price" v={pkr(plan.regularPrice)} />
               </dl>
-              <p className="mt-4 text-xs text-white/55">Choose another company, down payment or number of months on the right.</p>
+              <p className="mt-4 text-xs text-white/55">Choose your own down payment and number of months in the calculator.</p>
             </div>
             <ManualPlanChooser key={plan.id} plans={plan.plans} cashPrice={plan.regularPrice} model={plan.model} />
           </div>

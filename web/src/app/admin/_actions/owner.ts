@@ -114,13 +114,14 @@ export async function saveStaffAction(_: FormState, f: FormData): Promise<FormSt
     if (name.length < 2) throw new Error("Name required");
     const role = str(f, "role") === "SUPER_ADMIN" ? "SUPER_ADMIN" : "ADMIN";
     const active = bool(f, "active");
+    const canResetPasswords = bool(f, "canResetPasswords");
     if (id === staff.id && (!active || role !== "SUPER_ADMIN")) throw new Error("You can't deactivate or demote your own owner account");
     const clash = await db.staff.findFirst({ where: { email, NOT: id ? { id } : undefined } });
     if (clash) throw new Error("Email already used by another account");
     if (id) {
       const before = await db.staff.findUniqueOrThrow({ where: { id } });
-      await db.staff.update({ where: { id }, data: { name, email, role, active } });
-      await audit({ staffId: staff.id, action: "STAFF_UPDATED", entityType: "STAFF", entityId: id, recordLabel: name, before: { name: before.name, email: before.email, role: before.role, active: before.active }, after: { name, email, role, active } });
+      await db.staff.update({ where: { id }, data: { name, email, role, active, canResetPasswords } });
+      await audit({ staffId: staff.id, action: "STAFF_UPDATED", entityType: "STAFF", entityId: id, recordLabel: name, before: { name: before.name, email: before.email, role: before.role, active: before.active, canResetPasswords: before.canResetPasswords }, after: { name, email, role, active, canResetPasswords } });
       revalidatePath("/admin/staff");
       return "Account updated";
     }

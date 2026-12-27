@@ -7,7 +7,8 @@ import { brandsWithListings, isApplePhone } from "@/lib/brands";
 import { Icon } from "@/components/ui/Icon";
 import { IdPrivacyNotice } from "@/components/IdPrivacyNotice";
 import { listProducts } from "@/lib/catalog";
-import { activeListings, plansOf } from "@/lib/installments";
+import { activeListings } from "@/lib/installments";
+import { customerPlans } from "@/lib/installment-plans";
 import { getSetting } from "@/lib/settings";
 import { InstallmentRequestForm } from "@/components/InstallmentRequestForm";
 import { bookableDates } from "@/lib/appointments";
@@ -30,7 +31,7 @@ export default async function InstallmentsPage(props: PageProps<"/installments">
 
   const plan = typeof sp.plan === "string" ? sp.plan : undefined;
   const brand = typeof sp.brand === "string" ? sp.brand : undefined;
-  const pickerListings = listings.map((l) => ({ id: l.id, brand: l.brand, model: l.model, modelNo: l.modelNo, colors: l.colors, imageUrl: l.imageUrl, regularPrice: l.regularPrice, installmentTotal: l.installmentTotal, downPayment: l.downPayment, durationMonths: l.durationMonths, interestPercent: l.interestPercent, planLabel: l.planLabel, availability: l.availability, plans: plansOf(l, config.partnerName) }));
+  const pickerListings = listings.map((l) => ({ id: l.id, brand: l.brand, model: l.model, modelNo: l.modelNo, colors: l.colors, imageUrl: l.imageUrl, regularPrice: l.regularPrice, installmentTotal: l.installmentTotal, downPayment: l.downPayment, durationMonths: l.durationMonths, interestPercent: l.interestPercent, planLabel: l.planLabel, availability: l.availability, plans: customerPlans(l, config) }));
 
   return (
     <>
@@ -57,7 +58,7 @@ export default async function InstallmentsPage(props: PageProps<"/installments">
         </div>
       </section>
 
-      {/* Dec 2026: no "any price" formula calculator — every plan is typed by hand per phone and company (Admin → Installments). */}
+      {/* Dec 2026: no "any price" calculator — plans are shown per phone: typed in Admin → Installments, the rest from Settings. */}
       {config.enabled && appts.enabled && (
         <section id="book" className="scroll-mt-24 pb-20">
           <div className="container-pb">

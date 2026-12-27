@@ -4,7 +4,8 @@ import { audit } from "@/lib/audit";
 
 const csv = (rows: (string | number | null | undefined)[][]) =>
   rows.map((r) => r.map((c) => {
-    const s = c == null ? "" : String(c);
+    // Names typed by the public could start like a spreadsheet formula: a leading ' keeps Excel from running it.
+    const s = c == null ? "" : typeof c === "string" && /^[=+\-@\t]/.test(c) ? `'${c}` : String(c);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }).join(",")).join("\n");
 
@@ -14,6 +15,8 @@ export async function GET(req: Request) {
   if (!staff || staff.mustChangePassword) return new Response("Not signed in", { status: 401 });
   const url = new URL(req.url);
   const type = url.searchParams.get("type");
+  // Every export holds revenue, stock value or customers' details: owner only (27 Dec 2026).
+  if (staff.role !== "SUPER_ADMIN") return new Response("Only the owner can export data", { status: 403 });
   let body = "";
   if (type === "orders") {
     const days = Math.min(365, Number(url.searchParams.get("days")) || 30);
@@ -28,9 +31,15 @@ export async function GET(req: Request) {
       ["SKU", "Barcode", "Product", "Brand", "Condition", "Storage", "Colour", "Grade", "Battery %", "Price", "Sale price", "Stock", "Low-stock at", "Active"],
       ...variants.map((v) => [v.sku, v.barcode, v.product.name, v.product.brand, v.product.condition, v.storage, v.color, v.grade, v.batteryHealth, v.price, v.salePrice, v.stockQty, v.lowStockThreshold, v.active && v.product.active ? "yes" : "no"]),
     ]);
-  } else if (type === "audit" && staff.role === "SUPER_ADMIN") {
+  } else if (type === "audit") {
     const logs = await db.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 20000, include: { staff: true } });
     body = csv([["Time", "User", "Action", "Record", "Before", "After", "IP"], ...logs.map((l) => [l.createdAt.toISOString(), l.staff?.name ?? "system", l.action, l.recordLabel, l.before, l.after, l.ip])]);
+  } else if (type === "customers") {
+    const list = await db.customer.findMany({ orderBy: { createdAt: "asc" }, include: { orders: { where: { paymentStatus: "PAID" }, select: { total: true, refundedTotal: true } }, _count: { select: { repairs: true, installments: true, phonesSold: true } } } });
+    body = csv([
+      ["Rewards ID", "Name", "Mobile", "Email", "Points", "Paid orders", "Spent on orders", "Repairs", "Installment phones", "Phones sold to us", "Online account", "Customer since"],
+      ...list.map((c) => [c.passportNo, c.name, c.phone, c.email, c.loyaltyPoints, c.orders.length, c.orders.reduce((s, o) => s + o.total - o.refundedTotal, 0), c._count.repairs, c._count.installments, c._count.phonesSold, c.passwordHash ? "yes" : "no", c.createdAt.toISOString().slice(0, 10)]),
+    ]);
   } else {
     return new Response("Unknown export", { status: 400 });
   }

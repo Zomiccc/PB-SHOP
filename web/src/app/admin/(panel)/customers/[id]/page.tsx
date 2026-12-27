@@ -26,6 +26,8 @@ export default async function CustomerPage(props: PageProps<"/admin/customers/[i
     include: {
       orders: { orderBy: { createdAt: "desc" }, include: { items: true } },
       repairs: { orderBy: { createdAt: "desc" } },
+      installments: { orderBy: { createdAt: "desc" } },
+      phonesSold: { orderBy: { createdAt: "desc" } },
       loyaltyTx: { orderBy: { createdAt: "desc" }, include: { staff: true, reward: true } },
       notes: { where: { kind: "CUSTOMER" }, orderBy: { createdAt: "desc" }, include: { author: true } },
       referredBy: { select: { id: true, name: true, passportNo: true } },
@@ -61,7 +63,9 @@ export default async function CustomerPage(props: PageProps<"/admin/customers/[i
         </Panel>
 
         <Panel title="Forgot password" id="reset">
-          {c.passwordHash ? (
+          {!me.canResetPasswords ? (
+            <p className="text-sm text-muted">Only the owner, or staff the owner has allowed, can give reset codes.</p>
+          ) : c.passwordHash ? (
             <ActionForm action={customerResetCodeAction} confirm={`Have you checked this is really ${c.name} (in person, or a call from ${c.phone})?`} className="space-y-2">
               <input type="hidden" name="customerId" value={c.id} />
               <p className="text-sm text-muted">If the customer can&apos;t log in and didn&apos;t get a code by message, check it&apos;s them, then give them a one-time code. They enter it on the website under <b>Log in → Forgot password?</b> and choose a new password.</p>
@@ -166,6 +170,32 @@ export default async function CustomerPage(props: PageProps<"/admin/customers/[i
                 <Td>{r.brand} {r.model}</Td>
                 <Td><Badge tone={statusTone(r.status)}>{r.status}</Badge></Td>
                 <Td className="text-xs text-muted">{dt(r.createdAt)}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Panel>
+
+        <Panel title="Installment phones">
+          <Table head={["Ref", "Phone", "Price", "Date"]} empty="No installment phones.">
+            {c.installments.map((s) => (
+              <tr key={s.id}>
+                <Td><Link href={`/admin/installments/sales/${s.id}`} className="font-semibold hover:text-blue">{s.ref}</Link></Td>
+                <Td>{s.phoneModel}</Td>
+                <Td>{pkr(s.phoneValue ?? s.totalPrice)}</Td>
+                <Td className="text-xs text-muted">{dt(s.createdAt)}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Panel>
+
+        <Panel title="Used phones sold to us">
+          <Table head={["Ref", "Phone", "We paid", "Date"]} empty="No phones sold to us.">
+            {c.phonesSold.map((p) => (
+              <tr key={p.id}>
+                <Td><Link href={`/admin/used-phones/${p.id}`} className="font-semibold hover:text-blue">{p.ref}</Link></Td>
+                <Td>{p.brand} {p.model}</Td>
+                <Td>{pkr(p.agreedPrice)}</Td>
+                <Td className="text-xs text-muted">{dt(p.createdAt)}</Td>
               </tr>
             ))}
           </Table>
