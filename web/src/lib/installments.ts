@@ -106,3 +106,10 @@ export async function putBackInstallmentStock(tx: Prisma.TransactionClient, sale
   await tx.stockMovement.create({ data: { variantId: v.id, type: "RETURN", qtyChange: 1, qtyAfter: v.stockQty, unitPrice: sale.totalPrice, reference: sale.ref, staffId, reason } });
   return true;
 }
+
+/** The IMEI was added or corrected after the sale: stock follows the phone that was really handed over. Unchanged IMEIs do nothing. */
+export async function followInstallmentImei(tx: Prisma.TransactionClient, before: { id: string; ref: string; status: string; imei: string | null; variantId: string | null; totalPrice: number }, imei: string | null, staffId: string) {
+  if (imei === before.imei || ["CANCELLED", "RETURNED"].includes(before.status)) return;
+  await putBackInstallmentStock(tx, before, staffId, "IMEI corrected on the installment sale");
+  await takeInstallmentStock(tx, { ...before, imei }, staffId);
+}

@@ -12,7 +12,7 @@ import { customerForPhone } from "@/lib/customers";
 import { suggestCodes } from "@/lib/barcode";
 import { assertVariantGrade } from "@/lib/grade";
 import { assertImeiFree, receiveStock } from "@/lib/inventory";
-import { HANDED_OVER, awardInstallmentPoints, formatCnic, maskCnic, putBackInstallmentStock, reverseInstallmentPoints, takeInstallmentStock } from "@/lib/installments";
+import { HANDED_OVER, awardInstallmentPoints, followInstallmentImei, formatCnic, maskCnic, putBackInstallmentStock, reverseInstallmentPoints, takeInstallmentStock } from "@/lib/installments";
 import { filesFrom, inspectUpload, MAX_FILES_PER_FORM, saveAttachment, type AttachmentKind } from "@/lib/attachments";
 import { slugify } from "@/lib/format";
 import type { FormState } from "./auth";
@@ -105,7 +105,8 @@ export async function updateInstallmentSaleAction(_: FormState, f: FormData): Pr
     // The Status field was removed from the form (25 Nov) — a sale keeps its status unless one is sent.
     const status = str(f, "status") || s.status;
     if (status !== s.status && (s.status === "RETURNED" || !SALE_STATUSES.includes(status))) throw new Error(s.status === "RETURNED" ? "This sale was returned" : "Choose a status");
-    const data: Prisma.InstallmentSaleUncheckedUpdateInput = { status, ...(f.has("imei") ? { imei: optStr(f, "imei") } : {}), ...(f.has("notes") ? { notes: optStr(f, "notes") } : {}) };
+    const imei = f.has("imei") ? str(f, "imei").replace(/\s/g, "") || null : s.imei;
+    const data: Prisma.InstallmentSaleUncheckedUpdateInput = { ...(status !== s.status ? { status } : {}), ...(f.has("imei") ? { imei } : {}), ...(f.has("notes") ? { notes: optStr(f, "notes") } : {}) };
     // Cost and commission: the owner only, and only from the owner's own form.
     if (staff.role === "SUPER_ADMIN" && f.has("phoneCost")) {
       data.phoneCost = int(f, "phoneCost");
@@ -121,6 +122,7 @@ export async function updateInstallmentSaleAction(_: FormState, f: FormData): Pr
         points = -(await reverseInstallmentPoints(tx, s.id, staff.id));
         await putBackInstallmentStock(tx, s, staff.id, "Installment sale cancelled");
       }
+      if (status !== "CANCELLED") await followInstallmentImei(tx, s, imei, staff.id);
       await audit({ staffId: staff.id, action: "INSTALLMENT_SALE_UPDATED", entityType: "INSTALLMENT", entityId: s.id, recordLabel: s.ref, before: { status: s.status, imei: s.imei, phoneCost: s.phoneCost, commission: s.commission }, after: { ...data, points: points || undefined } }, tx);
     });
     revalidatePath(`/admin/installments/sales/${s.id}`);

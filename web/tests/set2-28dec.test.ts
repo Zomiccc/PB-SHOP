@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { completeReset, listResets, requestReset, waitingResets } from "@/lib/password-reset";
 import { returnInstallment, returnRepair } from "@/lib/returns";
-import { activeListings, awardInstallmentPoints, putBackInstallmentStock, takeInstallmentStock } from "@/lib/installments";
+import { activeListings, awardInstallmentPoints, followInstallmentImei, putBackInstallmentStock, takeInstallmentStock } from "@/lib/installments";
 import { billRepair, changeRepairStatus } from "@/lib/repairs";
 import { repairBilled, repairCharge, repairProfit } from "@/lib/repair-sales";
 import { getSetting } from "@/lib/settings";
@@ -83,6 +83,30 @@ describe("returns for installment phones", () => {
     expect(await stock()).toBe(1);
     expect(await db.$transaction((tx) => awardInstallmentPoints(tx, s.id, staffId))).toBe(0);
     expect(await db.stockMovement.count({ where: { variantId: v.id, type: "RETURN" } })).toBe(1);
+  });
+  it("follows an IMEI added or corrected after the sale, and ignores an unchanged one", async () => {
+    const [a, b] = [await makeVariant({ stock: 1 }), await makeVariant({ stock: 1 })];
+    const im = [a, b].map((_, i) => `86${i}${String(Date.now()).padStart(12, "0")}`);
+    await db.variant.update({ where: { id: a.id }, data: { imei: im[0] } });
+    await db.variant.update({ where: { id: b.id }, data: { imei: im[1] } });
+    const stock = async () => Promise.all([a, b].map(async (v) => (await db.variant.findUniqueOrThrow({ where: { id: v.id } })).stockQty));
+    const { id } = await installment(null);
+    const setImei = async (imei: string | null) => {
+      const s = await db.installmentSale.findUniqueOrThrow({ where: { id } });
+      await db.$transaction(async (tx) => { await tx.installmentSale.update({ where: { id }, data: { imei } }); await followInstallmentImei(tx, s, imei, staffId); });
+    };
+    await setImei(null);
+    expect(await stock()).toEqual([1, 1]);
+    await setImei(im[0]); // added later
+    expect(await stock()).toEqual([0, 1]);
+    await setImei(im[0]); // saved again, unchanged
+    expect(await stock()).toEqual([0, 1]);
+    await setImei(im[1]); // corrected
+    expect(await stock()).toEqual([1, 0]);
+    await returnInstallment({ saleId: id, reason: "Brought back", staffId, refund: 0 });
+    expect(await stock()).toEqual([1, 1]);
+    await setImei(im[0]); // a returned sale never takes stock again
+    expect(await stock()).toEqual([1, 1]);
   });
   it("never invents stock for a phone that wasn't taken from it", async () => {
     const s = await installment(null);

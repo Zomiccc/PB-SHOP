@@ -58,7 +58,7 @@ export async function chooseBlePrinter(name?: string) {
     if (e instanceof DOMException && e.name === "NotFoundError") throw new Error("No printer was chosen. Check it is on and near you.");
     throw e;
   }
-  return device.name ?? "Bluetooth printer";
+  return device.name || undefined;
 }
 
 export async function printWithBle(bytes: Uint8Array, name?: string) {

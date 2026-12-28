@@ -463,7 +463,7 @@ export async function returnInstallmentAction(_: FormState, f: FormData): Promis
     if (refund == null) throw new Error("Enter the money you gave back to the customer (0 if none)");
     const r = await returnInstallment({ saleId: id, reason: str(f, "reason"), staffId: staff.id, refund });
     for (const p of [`/admin/installments/sales/${id}`, "/admin/pos/returns", "/admin/back-office", "/admin"]) revalidatePath(p);
-    return `${r.ref} returned: ${r.model}.${r.refund ? ` Give the customer Rs ${r.refund.toLocaleString("en-PK")}.` : ""}${r.restocked ? " The phone is back in stock." : " It wasn't taken from stock, so add it in Inventory if you want to sell it."}${r.pointsBack ? ` ${r.pointsBack} PB Points taken back.` : ""} Tell the finance company to close the plan.`;
+    return `${r.ref} returned: ${r.model}.${r.refund ? ` Give the customer Rs ${r.refund.toLocaleString("en-PK")}.` : ""}${r.restocked ? " The phone is back in stock." : " This sale hadn't changed the stock, so check the count in Inventory."}${r.pointsBack ? ` ${r.pointsBack} PB Points taken back.` : ""} Tell the finance company to close the plan.`;
   });
 }
 

@@ -19,6 +19,7 @@ const METHODS: { key: PrintMethod; title: string; text: string }[] = [
 export function PrinterSetup({ settings, shop }: { settings: PrinterSettings; shop: { address: string; phone: string } }) {
   const [device, setDevice] = useState<DevicePrinter>({ method: "WINDOW" });
   const [size, setSize] = useState(settings);
+  const [unnamed, setUnnamed] = useState(false); // chosen, but the printer gives no name
   const [note, setNote] = useState<string | null>(null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- saved on the device, only readable in the browser
   useEffect(() => setDevice(readDevicePrinter()), []);
@@ -36,7 +37,9 @@ export function PrinterSetup({ settings, shop }: { settings: PrinterSettings; sh
   async function choose() {
     setNote(null);
     try {
-      remember({ method: "BLE", name: await chooseBlePrinter() });
+      const name = await chooseBlePrinter();
+      remember({ method: "BLE", name });
+      setUnnamed(!name);
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Couldn't choose the printer");
     }
@@ -59,7 +62,7 @@ export function PrinterSetup({ settings, shop }: { settings: PrinterSettings; sh
           {device.method === "BLE" && (
             <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
               <button type="button" onClick={choose} className="btn btn-gold !py-2 !text-sm">Choose printer</button>
-              <span className="text-muted">{device.name ? <>Chosen: <b className="text-ink">{device.name}</b></> : "No printer chosen yet"}</span>
+              <span className="text-muted">{device.name ? <>Chosen: <b className="text-ink">{device.name}</b></> : unnamed ? <>Chosen: <b className="text-ink">Bluetooth printer</b></> : "No printer chosen yet"}</span>
             </div>
           )}
           {note && <p role="alert" className="mt-3 text-sm text-red">{note}</p>}
