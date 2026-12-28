@@ -19,9 +19,11 @@ export default async function InstallmentSalePage(props: PageProps<"/admin/insta
   return (
     <>
       <PageTitle title={`Installment ${s.ref}`} sub={`${s.phoneModel} · ${s.customerName}`}>
+        {!["CANCELLED", "RETURNED"].includes(s.status) && <Link href={`/admin/pos/returns?installment=${s.id}`} className="btn btn-ghost !py-2.5 !text-sm text-ink"><span>Return phone</span></Link>}
         <Link href="/admin/installments" className="text-sm text-blue">← Installments</Link>
       </PageTitle>
       {created && <p className="mb-6 rounded-xl bg-emerald-600/10 px-4 py-3 text-sm text-emerald-400">Installment sale saved — PB Points added to the customer&apos;s account.</p>}
+      {s.status === "RETURNED" && <p className="mb-6 rounded-xl bg-red/10 px-4 py-3 text-sm text-red">Returned{s.returnedAt ? ` on ${dt(s.returnedAt)}` : ""}. Refund given: {pkr(s.refundedTotal)}. It no longer counts in sales or profit.</p>}
       <div className="max-w-2xl">
         <div className="space-y-6">
           <Panel title="Customer">

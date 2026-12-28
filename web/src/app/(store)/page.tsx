@@ -156,7 +156,7 @@ export default async function HomePage() {
         ))}
       </div>
 
-      <InstallmentPhones listings={brandMix(installments, 6)} brands={brandsWithListings(installments)} config={financing} />
+      <InstallmentPhones listings={brandMix(installments, 6).sort((a, b) => a.regularPrice - b.regularPrice)} brands={brandsWithListings(installments)} config={financing} />
 
       {/* Tablets */}
       {featuredTablets.length > 0 && (

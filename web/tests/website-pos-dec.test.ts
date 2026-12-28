@@ -88,7 +88,7 @@ describe("POS-only products", () => {
 });
 
 describe("Installment plans typed by hand", () => {
-  it("keeps only complete rows and shows the lowest monthly amount", () => {
+  it("keeps only complete rows and starts from the lowest down payment", () => {
     const plans = parsePlans(JSON.stringify([
       { partner: "Palm", down: "15,000", months: 6, monthly: 9500 },
       { partner: "Palm", down: 15000, months: 12, monthly: 5200 },
@@ -97,7 +97,7 @@ describe("Installment plans typed by hand", () => {
       { partner: "Bad", down: 0, months: 99, monthly: 100 },
     ]));
     expect(plans).toHaveLength(3);
-    expect(headlineManual(plans)).toEqual({ partner: "Palm", down: 15000, months: 12, monthly: 5200 });
+    expect(headlineManual(plans)).toEqual({ partner: "Qisstpay", down: 10000, months: 9, monthly: 7000 });
   });
 
   it("older listings show their one saved plan", () => {

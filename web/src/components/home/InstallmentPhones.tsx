@@ -57,7 +57,7 @@ export function InstallmentPhones({ listings, brands = [], heading = true, showC
         )}
         <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 md:gap-4">
           {listings.map((l, i) => {
-            // This phone's plans (typed, plus those from the owner's settings): the lowest monthly amount.
+            // This phone's plans (typed, plus those from the owner's settings): the lowest down payment and its smallest monthly amount.
             const plans = config ? customerPlans(l, config) : plansOf(l);
             const h = headlineManual(plans);
             const monthly = h?.monthly ?? 0;

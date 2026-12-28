@@ -65,14 +65,12 @@ export default async function CustomerPage(props: PageProps<"/admin/customers/[i
         <Panel title="Forgot password" id="reset">
           {!me.canResetPasswords ? (
             <p className="text-sm text-muted">Only the owner, or staff the owner has allowed, can give reset codes.</p>
-          ) : c.passwordHash ? (
+          ) : (
             <ActionForm action={customerResetCodeAction} confirm={`Have you checked this is really ${c.name} (in person, or a call from ${c.phone})?`} className="space-y-2">
               <input type="hidden" name="customerId" value={c.id} />
-              <p className="text-sm text-muted">If the customer can&apos;t log in and didn&apos;t get a code by message, check it&apos;s them, then give them a one-time code. They enter it on the website under <b>Log in → Forgot password?</b> and choose a new password.</p>
+              <p className="text-sm text-muted">If the customer can&apos;t log in and didn&apos;t get a code by message, check it&apos;s them, then give them a one-time code. They enter it on the website under <b>Log in → Forgot password?</b> and choose a new password.{!c.passwordHash && " This customer has no online password yet, so the code lets them set their first one."}</p>
               <Submit variant="ghost">Give a reset code</Submit>
             </ActionForm>
-          ) : (
-            <p className="text-sm text-muted">No online account yet — the customer can create one on the website with this mobile number.</p>
           )}
         </Panel>
 

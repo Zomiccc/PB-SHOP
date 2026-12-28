@@ -12,7 +12,7 @@ import { awardRepairBenefits, billRepair, changeRepairStatus } from "@/lib/repai
 import { customerForPhone } from "@/lib/customers";
 import { earnPoints, repairDiscount, spendPoints, syncBalance } from "@/lib/loyalty";
 import { getSetting } from "@/lib/settings";
-import { returnItems } from "@/lib/returns";
+import { returnInstallment, returnItems, returnRepair } from "@/lib/returns";
 import { ResetError, staffResetCode } from "@/lib/password-reset";
 import { notify } from "@/lib/notify";
 import { parseBirthday } from "@/lib/passport";
@@ -418,6 +418,52 @@ export async function returnProductAction(_: FormState, f: FormData): Promise<Fo
     revalidatePath(`/admin/orders/${orderId}`);
     revalidatePath("/admin/pos/returns");
     return `Returned ${r.list} from ${r.number}. Give the customer Rs ${r.refund.toLocaleString("en-PK")}.${r.pointsBack ? ` ${r.pointsBack} PB Points taken back.` : ""}${r.allBack ? " The whole bill is now Returned." : ""}`;
+  });
+}
+
+/** Receipt size for the whole shop (28 Dec 2026). Any staff member at the counter can set it. */
+export async function savePrinterSettingsAction(_: FormState, f: FormData): Promise<FormState> {
+  const staff = await requireStaff();
+  return run(async () => {
+    const next = { width: int(f, "width") ?? 80, margin: int(f, "margin") ?? 4, scale: int(f, "scale") ?? 100 };
+    if (next.width !== 58 && next.width !== 80) throw new Error("Choose 58 mm or 80 mm");
+    if (next.margin < 0 || next.margin > 10) throw new Error("Margins can be 0 to 10 mm");
+    if (next.scale < 70 || next.scale > 130) throw new Error("Text size can be 70 to 130%");
+    const before = await getSetting("receiptPrinter");
+    const value = JSON.stringify(next);
+    await db.setting.upsert({ where: { key: "receiptPrinter" }, create: { key: "receiptPrinter", value }, update: { value } });
+    await audit({ staffId: staff.id, action: "SETTING_CHANGED", entityType: "SETTING", entityId: "receiptPrinter", recordLabel: "Receipt size", before, after: next });
+    revalidatePath("/admin/printer");
+    return "Saved — all receipts now use this size";
+  });
+}
+
+const typedAmount = (f: FormData) => {
+  const typed = str(f, "refund").replace(/[,\s]/g, "");
+  return typed === "" ? null : Number(typed);
+};
+
+/** Money back on a repair (28 Dec 2026). */
+export async function returnRepairAction(_: FormState, f: FormData): Promise<FormState> {
+  const staff = await requireStaff();
+  return run(async () => {
+    const id = str(f, "repairId");
+    const r = await returnRepair({ repairId: id, reason: str(f, "reason"), staffId: staff.id, refund: typedAmount(f), partsReusable: bool(f, "partsReusable") });
+    for (const p of [`/admin/repairs/${id}`, "/admin/pos/returns", "/admin/back-office", "/admin"]) revalidatePath(p);
+    return `Repair ${r.ref}: give the customer Rs ${r.refund.toLocaleString("en-PK")}.${r.pointsBack ? ` ${r.pointsBack} PB Points taken back.` : ""}`;
+  });
+}
+
+/** An installment phone that comes back (28 Dec 2026). */
+export async function returnInstallmentAction(_: FormState, f: FormData): Promise<FormState> {
+  const staff = await requireStaff();
+  return run(async () => {
+    const id = str(f, "saleId");
+    const refund = typedAmount(f);
+    if (refund == null) throw new Error("Enter the money you gave back to the customer (0 if none)");
+    const r = await returnInstallment({ saleId: id, reason: str(f, "reason"), staffId: staff.id, refund });
+    for (const p of [`/admin/installments/sales/${id}`, "/admin/pos/returns", "/admin/back-office", "/admin"]) revalidatePath(p);
+    return `${r.ref} returned: ${r.model}.${r.refund ? ` Give the customer Rs ${r.refund.toLocaleString("en-PK")}.` : ""}${r.restocked ? " The phone is back in stock." : " It wasn't taken from stock, so add it in Inventory if you want to sell it."}${r.pointsBack ? ` ${r.pointsBack} PB Points taken back.` : ""} Tell the finance company to close the plan.`;
   });
 }
 

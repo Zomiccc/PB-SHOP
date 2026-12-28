@@ -93,7 +93,7 @@ export async function POST(req: Request) {
     const valid = existing.orders.some((o) => o.number === proof) || [...existing.repairs, ...existing.installments, ...existing.phonesSold].some((r) => r.ref === proof);
     if (!valid) {
       return NextResponse.json(
-        { error: "We found a PB Rewards account for this number. Enter an order number (PB-…) or repair reference (PBR-…) from a past visit, or your PBI-… / PBU-… number if you bought on installments or sold us a phone, to claim it.", needsProof: true, fields: { proof: ["Required to claim your existing PB Rewards account"] } },
+        { error: "We found a PB Rewards account for this number. Enter an order number (PB-…) or repair reference (PBR-…) from a past visit, or your PBI-… / PBU-… number if you bought on installments or sold us a phone, to claim it. No reference? Tap “Forgot password?” and our staff will give you a code.", needsProof: true, fields: { proof: ["Required to claim your existing PB Rewards account"] } },
         { status: 409 },
       );
     }

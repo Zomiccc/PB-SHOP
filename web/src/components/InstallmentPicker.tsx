@@ -33,7 +33,7 @@ const AVAIL: Record<string, { label: string; tone: string }> = {
   OUT_OF_STOCK: { label: "Out of stock", tone: "bg-red/15 text-red" },
 };
 
-/** A model's headline plan: the lowest monthly amount among its plans. */
+/** A model's headline plan: the lowest down payment, over the longest term. */
 function planOf(l: PickerListing) {
   const h = headlineManual(l.plans);
   return h ? { monthly: h.monthly, down: h.down, months: h.months } : { monthly: 0, down: l.downPayment, months: l.durationMonths };

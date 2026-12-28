@@ -37,9 +37,9 @@ export function plansOf(l: { plans?: string | null; downPayment: number; duratio
   return l.durationMonths > 0 && l.installmentTotal > 0 ? [{ partner: partnerName, down: l.downPayment, months: l.durationMonths, monthly: legacyMonthly(l) }] : [];
 }
 
-/** What the plan cards show: the lowest monthly amount (ties: the smaller down payment). */
+/** What the plan cards show: the lowest down payment, with the smallest monthly amount it allows (client request, 28 Dec 2026). */
 export function headlineManual(plans: ManualPlan[]) {
-  return [...plans].sort((a, b) => a.monthly - b.monthly || a.down - b.down)[0] ?? null;
+  return [...plans].sort((a, b) => a.down - b.down || a.monthly - b.monthly)[0] ?? null;
 }
 
 /** "30%" for a down payment, as customers see it. */

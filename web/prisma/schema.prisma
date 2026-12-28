@@ -404,6 +404,8 @@ model RepairRequest {
   billedAt       DateTime? // sale receipt made: counts as a sale from this moment (src/lib/repair-sales.ts)
   billedById     String? // staff who made the receipt
   paymentMethod  String? // CASH | CARD | MOBILE_WALLET | BANK_TRANSFER, set when billed
+  refundedTotal  Int       @default(0) // given back through POS → Return product
+  returnedAt     DateTime? // the whole charge was refunded
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -550,9 +552,10 @@ model Review {
 model PasswordReset {
   id         String    @id @default(cuid())
   customerId String
+  phone      String? // the number typed, when it matches no customer (outcome NO_ACCOUNT, customerId "")
   codeHash   String
   codeEnc    String? // the code, encrypted, for Admin → Password resets; wiped once used or replaced
-  outcome    String? // USED | REPLACED
+  outcome    String? // USED | REPLACED | NO_ACCOUNT
   via        String // SMS | WHATSAPP | EMAIL | STAFF (given at the counter after checking the customer)
   attempts   Int       @default(0)
   expiresAt  DateTime
@@ -606,10 +609,13 @@ model InstallmentSale {
   phoneValue     Int? // the phone's cash price — PB Points use the phone tiers on this (v4 §3)
   phoneCost      Int? // what the phone cost the shop (owner only) — installment profit = price − cost + commission
   commission     Int? // paid to the shop by the finance company (owner only)
+  variantId      String? // the stock item this phone was taken from; cleared when it goes back on the shelf
+  refundedTotal  Int                 @default(0) // money the shop gave back when the phone was returned
+  returnedAt     DateTime?
   downPayment    Int
   monthlyPayment Int
   durationMonths Int
-  status         String              @default("PENDING") // PENDING | APPROVED | ACTIVE | COMPLETED | CANCELLED
+  status         String              @default("PENDING") // PENDING | APPROVED | ACTIVE | COMPLETED | CANCELLED | RETURNED
   idConsentAt    DateTime? // customer agreed to the ID privacy notice (shown before the CNIC was taken)
   notes          String?
   staffId        String

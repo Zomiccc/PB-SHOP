@@ -157,25 +157,6 @@ export async function saveListingAction(_: FormState, f: FormData): Promise<Form
   });
 }
 
-/** Move a listing up or down on the homepage. */
-export async function moveListingAction(_: FormState, f: FormData): Promise<FormState> {
-  const staff = await requireStaff();
-  return run(async () => {
-    const all = await db.installmentListing.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
-    const i = all.findIndex((l) => l.id === str(f, "id"));
-    const j = str(f, "dir") === "up" ? i - 1 : i + 1;
-    if (i < 0 || j < 0 || j >= all.length) return "Already at the end";
-    [all[i], all[j]] = [all[j], all[i]];
-    await db.$transaction(async (tx) => {
-      for (const [n, l] of all.entries()) await tx.installmentListing.update({ where: { id: l.id }, data: { sortOrder: (n + 1) * 10 } });
-      await audit({ staffId: staff.id, action: "INSTALLMENT_LISTING_MOVED", entityType: "INSTALLMENT", entityId: all[j].id, recordLabel: all[j].model, before: { position: i + 1 }, after: { position: j + 1 } }, tx);
-    });
-    revalidatePath("/admin/installments");
-    revalidatePath("/");
-    return "Order updated";
-  });
-}
-
 export async function deleteListingAction(_: FormState, f: FormData): Promise<FormState> {
   const staff = await requireStaff();
   return run(async () => {

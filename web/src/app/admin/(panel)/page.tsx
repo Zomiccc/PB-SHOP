@@ -26,8 +26,8 @@ export default async function Dashboard(props: PageProps<"/admin">) {
     db.repairRequest.findMany({ where: { status: { notIn: ["COMPLETED", "CANCELLED"] } }, orderBy: { createdAt: "asc" }, take: 8 }),
     db.order.findMany({ where: paidSince(since14), select: { total: true, refundedTotal: true, createdAt: true, channel: true, payments: { select: { verifiedAt: true } } } }),
     // Billed or completed repairs are sales too: what the customer paid, less any PB Rewards discount.
-    db.repairRequest.findMany({ where: repairSalesWhere(since14), select: { status: true, billedAt: true, finalPrice: true, quote: true, partsCost: true, rewardDiscount: true, completedAt: true } }),
-    db.installmentSale.findMany({ where: { createdAt: { gte: start }, status: { not: "CANCELLED" } }, select: { totalPrice: true, phoneValue: true } }),
+    db.repairRequest.findMany({ where: repairSalesWhere(since14), select: { status: true, billedAt: true, finalPrice: true, quote: true, partsCost: true, rewardDiscount: true, refundedTotal: true, completedAt: true } }),
+    db.installmentSale.findMany({ where: { createdAt: { gte: start }, status: { notIn: ["CANCELLED", "RETURNED"] } }, select: { totalPrice: true, phoneValue: true } }),
     expenseTotals(),
     typeof installment === "string" ? db.installmentSale.findUnique({ where: { id: installment }, select: { ref: true, phoneModel: true, customerName: true } }) : null,
   ]);

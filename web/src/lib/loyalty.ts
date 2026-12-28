@@ -55,8 +55,8 @@ export function pointsForItems(
 }
 
 /** Points for a completed repair: 1 per Rs 100 of what the customer pays (after any Passport discount). */
-export function pointsForRepair(r: { finalPrice: number | null; quote: number | null; rewardDiscount: number | null }, rules: Pick<PassportRules, "rupeesPerPoint">) {
-  return pointsForSpend((r.finalPrice ?? r.quote ?? 0) - (r.rewardDiscount ?? 0), rules.rupeesPerPoint);
+export function pointsForRepair(r: { finalPrice: number | null; quote: number | null; rewardDiscount: number | null; refundedTotal?: number }, rules: Pick<PassportRules, "rupeesPerPoint">) {
+  return pointsForSpend((r.finalPrice ?? r.quote ?? 0) - (r.rewardDiscount ?? 0) - (r.refundedTotal ?? 0), rules.rupeesPerPoint);
 }
 
 /** Passport repair discount: a percentage of the labour only — parts are always excluded (master brief §4). */
@@ -164,13 +164,21 @@ export async function reverseRepairPoints(tx: Tx, repairId: string, label: strin
   const lots = await tx.loyaltyTransaction.findMany({ where: { repairId, type: "EARN" } });
   const customerId = lots[0]?.customerId;
   const earned = lots.reduce((n, t) => n + t.points, 0);
-  if (!customerId || earned <= 0 || (await tx.loyaltyTransaction.findFirst({ where: { repairId, type: "ADJUST", points: { lt: 0 } } }))) return 0;
-  const unspent = lots.reduce((n, t) => n + (t.remaining ?? 0), 0);
-  for (const lot of lots) await tx.loyaltyTransaction.update({ where: { id: lot.id }, data: { remaining: 0 } });
-  await tx.loyaltyTransaction.create({ data: { customerId, type: "ADJUST", points: -unspent, repairId, reason: `Cancelled — ${label}`, staffId } });
-  if (earned - unspent > 0) await spendPoints(tx, { customerId, points: earned - unspent, type: "ADJUST", reason: `Cancelled — ${label} (points already used)`, repairId, staffId, allowPartial: true });
+  if (!customerId || earned <= 0) return 0;
+  // A partial refund may already have taken some of them back.
+  const takenBack = -(await tx.loyaltyTransaction.findMany({ where: { repairId, type: "ADJUST", points: { lt: 0 } } })).reduce((n, t) => n + t.points, 0);
+  const owed = earned - takenBack;
+  if (owed <= 0) return 0;
+  let unspent = 0;
+  for (const lot of lots) {
+    const use = Math.min(lot.remaining ?? 0, owed - unspent);
+    if (use > 0) await tx.loyaltyTransaction.update({ where: { id: lot.id }, data: { remaining: (lot.remaining ?? 0) - use } });
+    unspent += Math.max(0, use);
+  }
+  if (unspent > 0) await tx.loyaltyTransaction.create({ data: { customerId, type: "ADJUST", points: -unspent, repairId, reason: `Cancelled — ${label}`, staffId } });
+  if (owed - unspent > 0) await spendPoints(tx, { customerId, points: owed - unspent, type: "ADJUST", reason: `Cancelled — ${label} (points already used)`, repairId, staffId, allowPartial: true });
   else await syncBalance(tx, customerId);
-  return earned;
+  return owed;
 }
 
 /** Points expiring within `days` (shown on the customer's Passport). */

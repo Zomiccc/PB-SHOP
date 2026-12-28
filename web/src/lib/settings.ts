@@ -32,6 +32,8 @@ export const SETTING_DEFAULTS = {
     leadHours: 2,
     closedDates: "",
   },
+  // Receipt paper (28 Dec 2026): width 58 or 80 mm, side margins in mm, text size in %.
+  receiptPrinter: { width: 80, margin: 4, scale: 100 },
   shipping: { flatFee: 250, freeOver: 50000 },
   // Accessory categories the shop added itself ("+ Create new category", Nov 2026), on top of ACCESSORY_TYPES.
   accessoryCategories: { custom: [] as string[] },

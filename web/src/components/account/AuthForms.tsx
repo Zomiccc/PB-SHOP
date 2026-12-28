@@ -207,8 +207,8 @@ function ForgotPassword({ onDone, onBack }: { onDone: () => void; onBack: () => 
             {haveCode
               ? `Enter the 6-digit code the shop gave you for ${phone}.`
               : autoSend
-                ? `If ${phone} has an account, a code is on its way by WhatsApp, SMS or email. It works for 15 minutes. No code? Staff in store can always give you one.`
-                : `Visit or call PB Mobiles and our staff will give you a code for ${phone} after checking it's you.`}
+                ? `If ${phone} has an account, a code is on its way by WhatsApp, SMS or email. It works for 15 minutes. No code? Staff in store can always give you one. New here? Go back and create an account instead.`
+                : `Visit or call PB Mobiles and our staff will give you a code for ${phone} after checking it's you. New here? Go back and create an account instead.`}
           </p>
           {msg && <p role="alert" className="rounded-xl bg-red/10 px-4 py-3 text-sm text-red">{msg}</p>}
           <F label="6-digit code" error={err("code")}>

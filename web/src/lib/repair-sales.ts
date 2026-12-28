@@ -5,13 +5,15 @@ import type { Prisma } from "@prisma/client";
  * delivered without a receipt — when it was completed. Cancelled repairs never count. The Dashboard and the
  * Back Office both use these helpers, so their figures always agree.
  */
-export type RepairMoney = { finalPrice: number | null; quote: number | null; partsCost: number | null; rewardDiscount: number | null };
+export type RepairMoney = { finalPrice: number | null; quote: number | null; partsCost: number | null; rewardDiscount: number | null; refundedTotal: number };
 
 export const REPAIR_PAYMENT_METHODS = { CASH: "Cash", CARD: "Card (terminal)", MOBILE_WALLET: "JazzCash / Easypaisa", BANK_TRANSFER: "Bank transfer" } as const;
 export type RepairPaymentMethod = keyof typeof REPAIR_PAYMENT_METHODS;
 
-/** What the customer pays: the price less any PB Rewards discount. */
-export const repairCharge = (r: Omit<RepairMoney, "partsCost">) => Math.max(0, (r.finalPrice ?? r.quote ?? 0) - (r.rewardDiscount ?? 0));
+/** What the customer paid at the counter: the price less any PB Rewards discount (what the receipt shows). */
+export const repairBilled = (r: Omit<RepairMoney, "partsCost" | "refundedTotal">) => Math.max(0, (r.finalPrice ?? r.quote ?? 0) - (r.rewardDiscount ?? 0));
+/** What the shop keeps after any refund: the figure in every total. */
+export const repairCharge = (r: Omit<RepairMoney, "partsCost">) => Math.max(0, repairBilled(r) - r.refundedTotal);
 export const repairProfit = (r: RepairMoney) => repairCharge(r) - (r.partsCost ?? 0);
 
 export const repairSaleDate = (r: { status: string; billedAt: Date | null; completedAt: Date | null }) =>

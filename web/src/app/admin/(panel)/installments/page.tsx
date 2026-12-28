@@ -9,7 +9,7 @@ import { PlanRows } from "@/components/admin/PlanRows";
 import { INSTALLMENT_BRANDS, brandBySlug } from "@/lib/brands";
 import { Badge, Field, PageTitle, Panel, Table, Td, dt, statusTone } from "@/components/admin/Primitives";
 import { ActionForm, Submit } from "@/components/admin/ui";
-import { deleteListingAction, installmentRequestStatusAction, moveListingAction, saveListingAction } from "../../_actions/content";
+import { deleteListingAction, installmentRequestStatusAction, saveListingAction } from "../../_actions/content";
 import { formatPkt } from "@/lib/appointments";
 import { recentInstallmentRequests } from "@/lib/installment-requests";
 
@@ -21,7 +21,7 @@ export const metadata = { title: "Installments" };
  */
 export default async function InstallmentsAdminPage() {
   const [listings, sales, requests] = await Promise.all([
-    db.installmentListing.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], include: { _count: { select: { sales: true } } } }),
+    db.installmentListing.findMany({ orderBy: [{ regularPrice: "asc" }, { model: "asc" }], include: { _count: { select: { sales: true } } } }),
     db.installmentSale.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { staff: true, _count: { select: { attachments: true } } } }),
     // Upcoming and recent online requests with their appointment (v6 §7).
     recentInstallmentRequests(),
@@ -73,7 +73,8 @@ export default async function InstallmentsAdminPage() {
       </Panel>
 
       <div className="grid gap-6 2xl:grid-cols-[1.3fr_1fr]">
-        <Panel title={`Homepage listings (${listings.length})`}>
+        <Panel title={`Installment phones (${listings.length})`}>
+          <p className="mb-3 text-xs text-muted">Shown on the website from the lowest price to the highest.</p>
           <div className="space-y-3">
             {listings.map((l, i) => (
               <details key={l.id} className="rounded-xl border border-ink/10 open:bg-cream/50">
@@ -88,10 +89,6 @@ export default async function InstallmentsAdminPage() {
                   })()}
                   <Badge tone={l.availability === "AVAILABLE" ? "green" : l.availability === "LIMITED" ? "gold" : "red"}>{AVAILABILITY[l.availability as keyof typeof AVAILABILITY]}</Badge>
                   {!l.active && <Badge>hidden</Badge>}
-                  <span className="ml-auto flex gap-1">
-                    <Move id={l.id} dir="up" disabled={i === 0} />
-                    <Move id={l.id} dir="down" disabled={i === listings.length - 1} />
-                  </span>
                 </summary>
                 <div className="space-y-3 border-t border-ink/10 p-4">
                   <ListingForm l={l} partners={partners} partnerName={partnerName} />
@@ -124,16 +121,6 @@ export default async function InstallmentsAdminPage() {
         </Panel>
       </div>
     </>
-  );
-}
-
-function Move({ id, dir, disabled }: { id: string; dir: "up" | "down"; disabled: boolean }) {
-  return (
-    <ActionForm action={moveListingAction}>
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="dir" value={dir} />
-      <button disabled={disabled} aria-label={`Move ${dir}`} className="grid h-7 w-7 place-items-center rounded-lg bg-ink/5 text-xs disabled:opacity-30">{dir === "up" ? "↑" : "↓"}</button>
-    </ActionForm>
   );
 }
 

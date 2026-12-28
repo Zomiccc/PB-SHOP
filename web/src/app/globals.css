@@ -222,6 +222,14 @@ html.lenis, html.lenis body { height: auto; }
   .print-area, .print-area * { visibility: visible; }
   .print-area { position: absolute; inset: 0 auto auto 0; }
   @page { margin: 4mm; }
+  /* Receipts (28 Dec 2026): only the paper itself is laid out, so there is never a blank second page. */
+  .receipt-page *, .receipt-paper, .receipt-paper * { visibility: visible; }
+  html:has(.receipt-page), body:has(.receipt-page) { background: #fff !important; min-height: 0 !important; height: auto !important; }
+  body:has(.receipt-page) *:has(.receipt-page) { min-height: 0 !important; padding: 0 !important; margin: 0 !important; background: #fff !important; }
+  body:has(.receipt-page) > *:not(:has(.receipt-page)) { display: none !important; }
+  .receipt-page { min-height: 0 !important; padding: 0 !important; }
+  .receipt-page .receipt-paper { margin: 0 !important; }
+  .receipt-page > *:not(.receipt-paper) { display: none !important; }
 }
 
 /* Printed Passport cards keep their dark background and gold colours. */

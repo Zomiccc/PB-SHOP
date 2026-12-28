@@ -23,6 +23,7 @@ export function AdminNav({ role, name, canResetPasswords, counts, logout }: { ro
         { href: "/admin/installments/sales/new", label: "Installment sale", icon: "id-card", match: "/admin/installments", badge: counts.installments },
         { href: "/admin/used-phones/new", label: "Buy a used phone", icon: "cash", match: "/admin/used-phones/new" },
         { href: "/admin/cards", label: "Rewards cards", icon: "id-card" },
+        { href: "/admin/printer", label: "Printer settings", icon: "card" },
       ],
     },
     {

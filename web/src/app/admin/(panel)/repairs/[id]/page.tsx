@@ -8,7 +8,7 @@ import { ActionForm, Submit } from "@/components/admin/ui";
 import { NotesList } from "@/components/admin/NotesList";
 import { getSetting } from "@/lib/settings";
 import { pointsForRepair } from "@/lib/loyalty";
-import { REPAIR_PAYMENT_METHODS, repairCharge, type RepairPaymentMethod } from "@/lib/repair-sales";
+import { REPAIR_PAYMENT_METHODS, repairBilled, repairCharge, repairSaleDate, type RepairPaymentMethod } from "@/lib/repair-sales";
 import { addNoteAction, billRepairAction, linkRepairRewardsAction, redeemRewardAction, repairDetailsAction, repairStatusAction } from "../../../_actions/operations";
 import { Attachments } from "@/components/admin/Attachments";
 import { requireStaffPage } from "@/lib/staff";
@@ -149,8 +149,10 @@ export default async function RepairPage(props: PageProps<"/admin/repairs/[id]">
           <Panel title="Sale receipt">
             {r.billedAt ? (
               <div className="space-y-3 text-sm">
-                <p><Badge tone={r.status === "CANCELLED" ? "red" : "green"}>{r.status === "CANCELLED" ? "Cancelled" : "Billed"}</Badge> <b>{pkr(repairCharge(r))}</b> · {REPAIR_PAYMENT_METHODS[r.paymentMethod as RepairPaymentMethod] ?? "—"} · {dt(r.billedAt)}</p>
+                <p><Badge tone={r.status === "CANCELLED" ? "red" : "green"}>{r.status === "CANCELLED" ? "Cancelled" : "Billed"}</Badge> <b>{pkr(repairBilled(r))}</b> · {REPAIR_PAYMENT_METHODS[r.paymentMethod as RepairPaymentMethod] ?? "—"} · {dt(r.billedAt)}</p>
                 <Link href={`/admin/repairs/${r.id}/receipt`} className="btn btn-gold !py-2.5 !text-sm">Print sale receipt</Link>
+                {r.refundedTotal > 0 && <p className="text-red">Refunded {pkr(r.refundedTotal)}{r.returnedAt ? " (full amount)" : ""}</p>}
+                {repairSaleDate(r) && repairCharge(r) > 0 && <Link href={`/admin/pos/returns?repair=${r.id}`} className="block text-sm text-blue">Return / refund →</Link>}
               </div>
             ) : r.status === "CANCELLED" ? (
               <p className="text-sm text-muted">This repair is cancelled.</p>

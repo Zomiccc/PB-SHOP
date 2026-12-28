@@ -12,8 +12,8 @@ export async function backOfficeSummary(from: Date, to: Date) {
   const [finance, orders, repairs, installments] = await Promise.all([
     financeReport({ from, to }),
     db.order.findMany({ where: { createdAt: when, paymentStatus: "PAID" }, select: { total: true, refundedTotal: true, discount: true, subtotal: true, channel: true } }),
-    db.repairRequest.findMany({ where: repairSalesWhere(from, to), select: { finalPrice: true, quote: true, partsCost: true, rewardDiscount: true } }),
-    db.installmentSale.findMany({ where: { createdAt: when, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, select: { id: true, ref: true, phoneModel: true, customerName: true, phoneValue: true, totalPrice: true, phoneCost: true, commission: true } }),
+    db.repairRequest.findMany({ where: repairSalesWhere(from, to), select: { finalPrice: true, quote: true, partsCost: true, rewardDiscount: true, refundedTotal: true } }),
+    db.installmentSale.findMany({ where: { createdAt: when, status: { notIn: ["CANCELLED", "RETURNED"] } }, orderBy: { createdAt: "desc" }, select: { id: true, ref: true, phoneModel: true, customerName: true, phoneValue: true, totalPrice: true, phoneCost: true, commission: true } }),
   ]);
   const shop = { sales: orders.reduce((s, o) => s + o.total - o.refundedTotal, 0), count: orders.length, inStore: orders.filter((o) => o.channel === "POS").length, profit: finance.summary.profit, uncosted: finance.summary.uncostedLines };
   const repair = { sales: repairs.reduce((s, r) => s + repairCharge(r), 0), count: repairs.length, profit: repairs.reduce((s, r) => s + repairProfit(r), 0), noParts: repairs.filter((r) => r.partsCost == null).length };

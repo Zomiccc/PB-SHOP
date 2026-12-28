@@ -38,7 +38,8 @@ export function planProblem(l: { regularPrice: number; installmentTotal: number;
 }
 
 export function activeListings() {
-  return db.installmentListing.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  // Most affordable first (28 Dec 2026).
+  return db.installmentListing.findMany({ where: { active: true }, orderBy: [{ regularPrice: "asc" }, { model: "asc" }] });
 }
 
 /** 12345-1234567-1 */
@@ -73,7 +74,7 @@ export async function awardInstallmentPoints(tx: Prisma.TransactionClient, saleI
 }
 
 /** Cancelled after hand-over: reverses the sale's points like an order return (unspent first, then the balance). */
-export async function reverseInstallmentPoints(tx: Prisma.TransactionClient, saleId: string, staffId: string | null) {
+export async function reverseInstallmentPoints(tx: Prisma.TransactionClient, saleId: string, staffId: string | null, label = "Cancelled") {
   const s = await tx.installmentSale.findUniqueOrThrow({ where: { id: saleId } });
   const lots = await tx.loyaltyTransaction.findMany({ where: { installmentSaleId: s.id, type: "EARN", remaining: { gt: 0 } } });
   const all = await tx.loyaltyTransaction.findMany({ where: { installmentSaleId: s.id, type: "EARN" } });
@@ -81,8 +82,27 @@ export async function reverseInstallmentPoints(tx: Prisma.TransactionClient, sal
   if (!pts || !s.customerId || (await tx.loyaltyTransaction.findFirst({ where: { installmentSaleId: s.id, type: "ADJUST" } }))) return 0;
   for (const lot of lots) await tx.loyaltyTransaction.update({ where: { id: lot.id }, data: { remaining: 0 } });
   const unspent = lots.reduce((n, t) => n + (t.remaining ?? 0), 0);
-  await tx.loyaltyTransaction.create({ data: { customerId: s.customerId, type: "ADJUST", points: -unspent, installmentSaleId: s.id, reason: `Cancelled installment ${s.ref}`, staffId } });
-  if (pts - unspent > 0) await spendPoints(tx, { customerId: s.customerId, points: pts - unspent, type: "ADJUST", reason: `Cancelled installment ${s.ref} (points already used)`, staffId, allowPartial: true });
+  await tx.loyaltyTransaction.create({ data: { customerId: s.customerId, type: "ADJUST", points: -unspent, installmentSaleId: s.id, reason: `${label} installment ${s.ref}`, staffId } });
+  if (pts - unspent > 0) await spendPoints(tx, { customerId: s.customerId, points: pts - unspent, type: "ADJUST", reason: `${label} installment ${s.ref} (points already used)`, staffId, allowPartial: true });
   else await syncBalance(tx, s.customerId);
   return pts;
+}
+
+/** The phone handed over leaves the stock when its IMEI is one of ours (28 Dec 2026). Returns the stock item, or null. */
+export async function takeInstallmentStock(tx: Prisma.TransactionClient, sale: { id: string; ref: string; imei: string | null; totalPrice: number }, staffId: string) {
+  if (!sale.imei) return null;
+  const v = await tx.variant.findFirst({ where: { imei: sale.imei, stockQty: { gt: 0 } } });
+  if (!v || !(await tx.variant.updateMany({ where: { id: v.id, stockQty: { gt: 0 } }, data: { stockQty: { decrement: 1 } } })).count) return null;
+  await tx.stockMovement.create({ data: { variantId: v.id, type: "SALE", qtyChange: -1, qtyAfter: v.stockQty - 1, unitPrice: sale.totalPrice, reference: sale.ref, staffId, reason: "Installment sale" } });
+  await tx.installmentSale.update({ where: { id: sale.id }, data: { variantId: v.id } });
+  return v;
+}
+
+/** Cancelled or returned: the phone goes back on the shelf — only if this sale took it out, so stock is never invented. */
+export async function putBackInstallmentStock(tx: Prisma.TransactionClient, sale: { id: string; ref: string; variantId: string | null; totalPrice: number }, staffId: string, reason: string) {
+  if (!sale.variantId || !(await tx.installmentSale.updateMany({ where: { id: sale.id, variantId: sale.variantId }, data: { variantId: null } })).count) return false;
+  if (!(await tx.variant.findUnique({ where: { id: sale.variantId }, select: { id: true } }))) return false;
+  const v = await tx.variant.update({ where: { id: sale.variantId }, data: { stockQty: { increment: 1 } } });
+  await tx.stockMovement.create({ data: { variantId: v.id, type: "RETURN", qtyChange: 1, qtyAfter: v.stockQty, unitPrice: sale.totalPrice, reference: sale.ref, staffId, reason } });
+  return true;
 }
