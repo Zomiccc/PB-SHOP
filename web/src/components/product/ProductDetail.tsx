@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { phoneTierPoints, spendPoints, type PointsRules } from "@/lib/points-rules";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { isDevice, type ProductDTO } from "@/lib/catalog";
 import { BRAND, USED_GRADES, accessoryLabel } from "@/lib/constants";
@@ -60,6 +60,14 @@ export function ProductDetail({ product, pointsRules, financing, installment, in
   const [pickedPhoto, setPickedPhoto] = useState<string | null>(null);
   const current = Math.max(0, slides.findIndex((s) => s.url === pickedPhoto));
   const photo = slides[current]?.url ?? null;
+  // Keep the shown photo's thumbnail in sight when the arrows or a swipe move past the edge of the strip.
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current, thumb = el?.children[current] as HTMLElement | undefined;
+    if (!el || !thumb) return;
+    const a = el.getBoundingClientRect(), b = thumb.getBoundingClientRect();
+    if (b.left < a.left || b.right > a.right) el.scrollLeft += b.left + b.width / 2 - (a.left + a.width / 2);
+  }, [current, photo]);
   const step = (d: number) => slides.length > 1 && setPickedPhoto(slides[(current + d + slides.length) % slides.length].url);
   const touchX = useRef<number | null>(null);
   // Specifications: what's on the spec sheet, plus the basics we always know.
@@ -116,9 +124,9 @@ export function ProductDetail({ product, pointsRules, financing, installment, in
   };
 
   return (
-    <div className="container-pb grid gap-10 pb-20 pt-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+    <div className="container-pb grid grid-cols-1 gap-10 pb-20 pt-8 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
       {/* Gallery / 3D */}
-      <div className="lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:self-start">
+      <div className="w-full min-w-0 max-w-full lg:sticky lg:top-[calc(var(--header-h)+1.5rem)] lg:self-start">
         {has3d && (
           <div className="mb-4 inline-flex rounded-full bg-card p-1 shadow-[var(--shadow-card)]" role="tablist">
             {(["3d", "photos"] as const).map((v) => (
@@ -137,7 +145,7 @@ export function ProductDetail({ product, pointsRules, financing, installment, in
         {view === "3d" && has3d ? (
           <ProductViewer color={variant.colorHex ?? product.finishHex ?? "#1c3552"} modelUrl={product.model3dUrl} textures={product.model3dTextures} sketchfabUid={product.sketchfabUid} name={product.name} brand={product.brand} type={product.type} />
         ) : (
-          <div className="grid gap-3">
+          <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3">
             <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] bg-gradient-to-b from-card to-cream-200">
               {photo ? (
                 // The picked colour's own photo when there is one (client request); otherwise the main photo.
@@ -165,11 +173,11 @@ export function ProductDetail({ product, pointsRules, financing, installment, in
             </div>
             {otherColourShown && <p className="-mt-1 text-center text-xs text-muted">Photo shows another colour — {variant.color} looks different.</p>}
             {slides.length > 1 && (
-              <div className="flex items-center gap-2">
+              <div className="flex w-full min-w-0 items-center gap-2">
                 <button type="button" onClick={() => step(-1)} aria-label="Previous photo" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-card ring-1 ring-ink/10 hover:ring-gold/60">
                   <Icon name="arrow-right" className="h-4 w-4 rotate-180" />
                 </button>
-                <div className="flex flex-1 snap-x gap-2 overflow-x-auto pb-1">
+                <div ref={strip} className="flex min-w-0 flex-1 snap-x scroll-px-0.5 gap-2 overflow-x-auto p-0.5 pb-1">
                   {slides.map((g, i) => (
                     <button key={g.url} type="button" onClick={() => setPickedPhoto(g.url)} aria-label={g.label} aria-pressed={i === current} className={cn("w-16 shrink-0 snap-start overflow-hidden rounded-xl bg-card p-1 ring-1 transition sm:w-20", i === current ? "ring-2 ring-gold" : "ring-ink/10 hover:ring-ink/30")}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}

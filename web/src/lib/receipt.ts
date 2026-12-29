@@ -83,7 +83,7 @@ export function escpos(lines: ReceiptLine[], s: Pick<PrinterSettings, "width" | 
   }
   cmd(0x1b, 0x45, 0, 0x1b, 0x61, 0);
   cmd(0x1b, 0x64, 4); // feed past the tear bar
-  if (s.width === 80) cmd(0x1d, 0x56, 0x42, 0x00); // cut (58 mm printers have no cutter)
+  cmd(0x1d, 0x56, 0x42, 0x00); // cut: the shop's 58 mm Xprinter XP-Q90EC has a cutter too
   return Uint8Array.from(out);
 }
 

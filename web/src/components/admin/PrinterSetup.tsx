@@ -10,7 +10,7 @@ import { canUseBle, chooseBlePrinter, isAndroid, readDevicePrinter, saveDevicePr
 import { savePrinterSettingsAction } from "@/app/admin/_actions/operations";
 
 const METHODS: { key: PrintMethod; title: string; text: string }[] = [
-  { key: "RAWBT", title: "Bluetooth — RawBT app", text: "Best for most receipt printers. Android only: install the free “RawBT” app, pair your printer in it once, and receipts print from here." },
+  { key: "RAWBT", title: "Bluetooth — RawBT app", text: "Best for most receipt printers, including the Xprinter XP-Q90EC (58 mm). Android only: install the free “RawBT” app, pair your printer in it once, and receipts print from here." },
   { key: "BLE", title: "Bluetooth — direct", text: "No app needed, but only newer (Bluetooth Low Energy) printers work. Use Chrome. You may be asked to pick the printer again after the page is closed." },
   { key: "WINDOW", title: "Normal print window", text: "For printers already added to this phone or computer (USB, Wi-Fi or a print app)." },
 ];

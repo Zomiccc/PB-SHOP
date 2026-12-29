@@ -165,11 +165,11 @@ describe("receipts for thermal printers", () => {
       expect(out).toContain("TOTAL");
     }
   });
-  it("starts with a reset and cuts only on 80 mm; default size is 80 mm", async () => {
+  it("starts with a reset and cuts the paper at both sizes; default is 58 mm", async () => {
     const a = escpos([{ t: "rule" }], { width: 80, scale: 100 }), b = escpos([{ t: "rule" }], { width: 58, scale: 100 });
     expect([...a.slice(0, 2)]).toEqual([0x1b, 0x40]);
     expect([...a.slice(-4)]).toEqual([0x1d, 0x56, 0x42, 0]);
-    expect([...b.slice(-3)]).toEqual([0x1b, 0x64, 4]);
-    expect(await getSetting("receiptPrinter")).toEqual({ width: 80, margin: 4, scale: 100 });
+    expect([...b.slice(-7)]).toEqual([0x1b, 0x64, 4, 0x1d, 0x56, 0x42, 0]);
+    expect(await getSetting("receiptPrinter")).toEqual({ width: 58, margin: 4, scale: 100 });
   });
 });

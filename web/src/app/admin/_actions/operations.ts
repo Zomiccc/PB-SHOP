@@ -425,7 +425,7 @@ export async function returnProductAction(_: FormState, f: FormData): Promise<Fo
 export async function savePrinterSettingsAction(_: FormState, f: FormData): Promise<FormState> {
   const staff = await requireStaff();
   return run(async () => {
-    const next = { width: int(f, "width") ?? 80, margin: int(f, "margin") ?? 4, scale: int(f, "scale") ?? 100 };
+    const next = { width: int(f, "width") ?? 58, margin: int(f, "margin") ?? 4, scale: int(f, "scale") ?? 100 };
     if (next.width !== 58 && next.width !== 80) throw new Error("Choose 58 mm or 80 mm");
     if (next.margin < 0 || next.margin > 10) throw new Error("Margins can be 0 to 10 mm");
     if (next.scale < 70 || next.scale > 130) throw new Error("Text size can be 70 to 130%");
